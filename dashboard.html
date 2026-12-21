@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Game Hub Dashboard — Nusantara Arcade</title>
+  <title>Nusantara Game Hub — Dashboard Utama</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -19,7 +19,28 @@
     }
   </script>
   <style>
-    body { font-family: 'Inter', system-ui, sans-serif; background-color: #020617; color: #f8fafc; }
+    body {
+      font-family: 'Inter', system-ui, sans-serif;
+      background:
+        radial-gradient(circle at 20% 0%, rgba(217, 119, 6, 0.14) 0%, transparent 42%),
+        radial-gradient(circle at 85% 15%, rgba(14, 165, 233, 0.14) 0%, transparent 45%),
+        linear-gradient(180deg, #07131d 0%, #040b12 100%);
+      color: #f8fafc;
+    }
+
+    .hub-card {
+      position: relative;
+      border-radius: 22px;
+      overflow: hidden;
+      transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+      cursor: pointer;
+    }
+    .hub-card:hover {
+      transform: translateY(-4px);
+    }
+    .hub-card.is-selected {
+      box-shadow: 0 0 0 2.5px #fbbf24, 0 20px 40px -12px rgba(251, 191, 36, 0.35);
+    }
 
     /* Gaya papan Monopoli Nusantara dipertahankan agar tidak berubah */
     .board-grid {
@@ -80,241 +101,468 @@
     ::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.35); border-radius: 9999px; }
   </style>
 </head>
-<body class="min-h-dvh lg:h-dvh lg:overflow-hidden w-full flex flex-col bg-slate-950 text-slate-100">
+<body class="min-h-dvh w-full flex flex-col text-slate-100">
 
-  <div id="toast-container" class="fixed top-16 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none"></div>
+  <div id="toast-container" class="fixed top-20 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none"></div>
 
-  <!-- Banner Pembicara PTT Aktif -->
+  <!-- Banner PTT -->
   <div id="ptt-banner" class="hidden fixed bottom-4 left-1/2 -translate-x-1/2 z-40 px-4 py-2 rounded-full bg-cyan-950/95 border border-cyan-400/60 text-cyan-200 text-xs font-black shadow-2xl flex items-center gap-2">
     <span class="w-2.5 h-2.5 rounded-full bg-rose-500 animate-ping"></span>
     <span id="ptt-banner-text">🎙️ HP 1 sedang berbicara...</span>
   </div>
 
-  <!-- Header Hub -->
-  <header class="sticky top-0 z-30 bg-slate-900/95 backdrop-blur-md border-b border-amber-900/50 px-3 py-1.5">
-    <div class="w-full flex flex-wrap items-center justify-between gap-2">
-      <div class="flex items-center gap-2.5">
-        <div class="w-8 h-8 rounded-xl bg-gradient-to-br from-amber-400 via-red-500 to-emerald-500 flex items-center justify-center text-white font-black text-base">🎮</div>
-        <div class="flex flex-wrap items-center gap-2">
-          <h1 id="header-game-title" class="text-sm sm:text-base font-extrabold text-white">Pilih Game Hub</h1>
-          <button type="button" onclick="openGameSwitcher()" class="text-[10px] font-black px-2.5 py-0.5 rounded-full bg-amber-400/15 hover:bg-amber-400/25 text-amber-300 border border-amber-400/40 transition">⇄ Ganti Game</button>
-          <span id="relay-badge" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30">Menghubungkan...</span>
-          <span id="game-phase-badge" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700">Hub Aktif</span>
-          <span id="diag-status-badge" class="hidden sm:inline-block text-[10px] font-mono px-2 py-0.5 rounded-full bg-slate-900 text-cyan-300 border border-cyan-700/50">WS: - | Dash: 0 | Pad: 0</span>
+  <!-- Top Bar (Mirip Referensi) -->
+  <header class="sticky top-0 z-30 bg-[#07131d]/95 backdrop-blur-md border-b border-amber-500/20 px-4 py-2.5">
+    <div class="max-w-[1440px] mx-auto flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="text-lg sm:text-xl font-black tracking-wide text-amber-300">NUSANTARA GAME HUB</h1>
+            <button id="btn-back-hub" type="button" onclick="openGameSwitcher()" class="hidden text-[10px] font-black px-2.5 py-0.5 rounded-full bg-amber-400/15 hover:bg-amber-400/25 text-amber-300 border border-amber-400/40 transition">⇄ Ganti Game</button>
+          </div>
+          <div class="flex items-center gap-2 mt-0.5">
+            <span class="text-[10px] font-extrabold uppercase tracking-widest px-2 py-0.5 rounded bg-amber-500/15 text-amber-200 border border-amber-400/30">Dashboard Utama</span>
+            <span id="relay-badge" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30">Menghubungkan...</span>
+          </div>
         </div>
       </div>
 
+      <div class="hidden xl:flex items-center gap-2 text-[11px] font-semibold text-slate-300 bg-slate-900/80 border border-slate-700/70 px-3 py-1.5 rounded-full">
+        <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+        <span>SERVER: AKTIF</span>
+        <span class="text-slate-600">•</span>
+        <span>ROOM:</span>
+        <input id="room-code-input" type="text" value="NUSA88" maxlength="10" oninput="handleRoomChange(this.value)" class="w-20 bg-transparent font-mono font-black text-amber-300 uppercase focus:outline-none" />
+        <span class="text-slate-600">•</span>
+        <span id="diag-status-badge" class="font-mono text-cyan-300">Dash: 0 | Pad: 0</span>
+      </div>
+
       <div class="flex items-center gap-2">
-        <div class="flex items-center gap-1.5 bg-slate-800 border border-slate-700 rounded-xl px-2 py-1">
-          <span class="text-[10px] text-slate-400">ROOM:</span>
-          <input id="room-code-input" type="text" value="NUSA88" maxlength="10" oninput="handleRoomChange(this.value)" class="w-20 bg-transparent text-xs font-mono font-bold text-amber-300 uppercase focus:outline-none" />
+        <div class="hidden sm:flex items-center gap-2 bg-slate-900/90 border border-slate-700/80 rounded-xl px-2.5 py-1.5">
+          <img id="qr-join-img" src="" alt="QR Join" class="w-9 h-9 rounded-lg bg-white p-0.5 shrink-0" />
+          <div class="leading-tight">
+            <div class="text-[9px] font-black uppercase tracking-wider text-amber-300">Pindai QR</div>
+            <div class="text-[10px] text-slate-400">Gabung Pad HP</div>
+          </div>
         </div>
-        <button id="btn-audio-unlock" type="button" onclick="unlockDashboardAudio()" class="px-2.5 py-1 rounded-xl text-xs font-bold bg-cyan-500/20 hover:bg-cyan-500/30 text-cyan-200 border border-cyan-500/40 transition">🔊 Audio</button>
-        <button id="btn-fullscreen" type="button" onclick="toggleFullscreen()" class="px-2.5 py-1 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-700 text-white border border-slate-700 transition">⛶</button>
-        <button type="button" onclick="resetLobby()" class="px-3 py-1 rounded-xl text-xs font-black bg-amber-400 hover:bg-amber-300 text-slate-950 transition">↻ Reset</button>
+        <button id="btn-audio-unlock" type="button" onclick="unlockDashboardAudio()" class="px-2.5 py-2 rounded-xl text-xs font-bold bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-200 border border-cyan-500/40 transition">🔊 Audio</button>
+        <button id="btn-fullscreen" type="button" onclick="toggleFullscreen()" class="px-2.5 py-2 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-700 text-white border border-slate-700 transition">⛶</button>
+        <button type="button" onclick="resetLobby()" class="px-3 py-2 rounded-xl text-xs font-black bg-amber-400 hover:bg-amber-300 text-slate-950 transition">↻ Reset</button>
       </div>
     </div>
   </header>
 
-  <main class="flex-1 w-full flex items-center justify-center p-1.5 sm:p-2 overflow-hidden">
-    <div id="game-stage-container" class="relative w-full h-full flex items-center justify-center">
+  <main class="flex-1 w-full max-w-[1440px] mx-auto p-3 sm:p-4 flex items-center justify-center">
 
-      <!-- VIEW 1: PEMILIH GAME (5 GAME) -->
-      <section id="game-switcher-view" class="w-full max-w-5xl mx-auto p-3 sm:p-5 overflow-y-auto max-h-full">
-        <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3 mb-5">
-          <div>
-            <span class="inline-block text-[10px] font-black uppercase tracking-widest px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 mb-2">Isolasi Modul • Aman Tanpa Ubah Monopoli</span>
-            <h2 class="text-xl sm:text-2xl font-black text-white">Pilih Game yang Ingin Dimainkan</h2>
-            <p class="text-xs sm:text-sm text-slate-400 mt-0.5">Monopoli memakai <code class="text-amber-300">/game/monopoli.js</code> (salinan dari <code class="text-slate-300">game.js</code>). Game lain terpisah di folder/modul sendiri.</p>
+    <!-- VIEW 1: HUB UTAMA (SIDEBAR P1-P4 + 5 KARTU GAME + LAUNCH) -->
+    <section id="game-switcher-view" class="w-full grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+
+      <!-- Sidebar Koneksi Pemain (P1-P4) -->
+      <aside class="lg:col-span-3 bg-[#0a1926]/90 border border-slate-700/70 rounded-3xl p-3.5 flex flex-col justify-between gap-3 shadow-2xl">
+        <div class="space-y-2.5">
+          <div class="flex items-center justify-between px-1">
+            <h2 class="text-[11px] font-black uppercase tracking-wider text-slate-200">Koneksi Pemain (P1–P4)</h2>
+            <span id="pad-count-pill" class="text-[10px] font-mono font-bold text-emerald-300">0/4</span>
           </div>
-          <div class="text-xs font-mono text-slate-400 bg-slate-900 border border-slate-800 px-3 py-2 rounded-xl">
-            Room aktif: <strong id="switcher-room-label" class="text-amber-300">NUSA88</strong>
-          </div>
+          <div id="player-slots-list" class="space-y-2"></div>
         </div>
 
-        <div id="game-cards-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5"></div>
-      </section>
+        <div class="grid grid-cols-2 gap-2 pt-2 border-t border-slate-800">
+          <button type="button" onclick="testPadsPing()" class="py-2 px-2.5 rounded-xl bg-slate-800/90 hover:bg-slate-700 border border-slate-700 text-[11px] font-extrabold text-slate-200 transition">🎮 Test Pads</button>
+          <a id="hub-pad-link" href="pad.html?game=monopoli&room=NUSA88" target="_blank" class="py-2 px-2.5 rounded-xl bg-slate-800/90 hover:bg-slate-700 border border-slate-700 text-[11px] font-extrabold text-cyan-300 text-center transition">📱 Buka Pad ↗</a>
+          <button type="button" onclick="openGameSwitcher()" class="col-span-2 py-2 px-3 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700/80 text-[11px] font-bold text-slate-300 transition">⚙ Refresh Hub</button>
+        </div>
+      </aside>
 
-      <!-- VIEW 2: STAGE MONOPOLI NUSANTARA (ORIGINAL) -->
-      <div id="monopoli-stage" class="hidden relative flex items-center justify-center">
-        <div id="board-grid" class="board-grid shadow-board"></div>
-
-        <div id="tile-state-popup" class="hidden fixed inset-0 z-30 bg-slate-950/65 backdrop-blur-[2px] flex items-center justify-center p-4">
-          <div id="tile-popup-card" class="popup-card-anim max-w-md w-full rounded-3xl bg-slate-900 border-2 border-slate-700 shadow-2xl overflow-hidden">
-            <div id="tile-popup-banner" class="px-5 py-3 flex items-center justify-between text-white" style="background:#0f172a">
-              <span id="tile-popup-category" class="text-[11px] font-black uppercase tracking-widest">KARTU</span>
-              <button type="button" onclick="dismissTilePopup()" class="text-white/80 hover:text-white text-lg font-bold leading-none">&times;</button>
-            </div>
-            <div class="p-5 space-y-3">
-              <div>
-                <h3 id="tile-popup-title" class="text-xl font-black text-white">NAMA PETAK</h3>
-                <p id="tile-popup-subtitle" class="text-xs font-semibold text-slate-400 mt-0.5">Keterangan</p>
-              </div>
-              <p id="tile-popup-desc" class="text-sm text-slate-200 leading-relaxed bg-slate-950/70 border border-slate-800 rounded-2xl p-3.5"></p>
-              <div class="flex items-center justify-between pt-1">
-                <span id="tile-popup-amount" class="px-3 py-1.5 rounded-xl text-xs font-black bg-slate-800 text-amber-300"></span>
-                <button type="button" onclick="dismissTilePopup()" class="px-4 py-2 rounded-xl text-xs font-black bg-emerald-400 hover:bg-emerald-300 text-slate-950 transition">Lanjutkan</button>
-              </div>
-            </div>
+      <!-- Katalog 5 Game + Tombol Launch -->
+      <div class="lg:col-span-9 flex flex-col justify-between gap-4">
+        <div>
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <h2 class="text-sm sm:text-base font-black uppercase tracking-wider text-amber-200">Katalog Game • Pilih Permainan</h2>
+            <span id="selected-game-hint" class="text-xs text-slate-400">Terpilih: <strong class="text-amber-300">Monopoli Nusantara</strong></span>
           </div>
+
+          <div id="game-cards-grid" class="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-5 gap-3"></div>
         </div>
 
-        <div id="standby-overlay" class="absolute inset-0 rounded-2xl bg-slate-950/85 backdrop-blur-sm border border-slate-700/80 flex flex-col items-center justify-center p-6 text-center z-20">
-          <span class="text-[11px] font-extrabold uppercase tracking-widest px-3 py-1 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 mb-3">Dashboard Siap • Menunggu Pad HP</span>
-          <h2 class="text-xl sm:text-2xl font-black text-white mb-2">Menunggu Pad Menekan Mulai Game</h2>
-          <p id="standby-status-text" class="text-xs sm:text-sm text-slate-300 max-w-md mb-4">1. Dashboard aktif. 2. Hubungkan minimal 2 hingga 4 Pad HP ke room ini. 3. Tekan tombol <strong>MULAI GAME</strong> di Pad HP untuk membuka game.</p>
-          <div id="standby-pad-pills" class="flex flex-wrap items-center justify-center gap-2 text-xs font-bold"></div>
+        <div class="bg-[#0a1926]/85 border border-slate-700/70 rounded-2xl p-3.5 flex flex-col sm:flex-row items-center justify-between gap-3">
+          <div class="flex flex-wrap items-center gap-2.5 w-full sm:w-auto">
+            <button id="btn-launch-game" type="button" onclick="launchSelectedGame()" class="flex-1 sm:flex-initial px-6 py-3 rounded-xl bg-gradient-to-r from-amber-400 via-yellow-400 to-amber-500 hover:from-amber-300 hover:to-amber-400 text-slate-950 font-black text-xs sm:text-sm tracking-wide shadow-lg shadow-amber-500/20 active:scale-[0.98] transition">
+              ▶ LAUNCH GAME (P1 LEADER)
+            </button>
+            <a id="btn-open-pad-preview" href="pad.html?game=monopoli&room=NUSA88" target="_blank" class="px-4 py-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs font-extrabold text-slate-100 transition">
+              🎮 Pad Controller Preview
+            </a>
+          </div>
+          <div id="sync-footer-note" class="text-[11px] text-slate-400 text-center sm:text-right">
+            Syncing: <code class="text-amber-300">/game/monopoli.js</code> • Otomatis membuka halaman permainan
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 2: STAGE MONOPOLI NUSANTARA (ORIGINAL) -->
+    <div id="monopoli-stage" class="hidden relative flex items-center justify-center">
+      <div id="board-grid" class="board-grid shadow-board"></div>
+
+      <div id="tile-state-popup" class="hidden fixed inset-0 z-30 bg-slate-950/65 backdrop-blur-[2px] flex items-center justify-center p-4">
+        <div id="tile-popup-card" class="popup-card-anim max-w-md w-full rounded-3xl bg-slate-900 border-2 border-slate-700 shadow-2xl overflow-hidden">
+          <div id="tile-popup-banner" class="px-5 py-3 flex items-center justify-between text-white" style="background:#0f172a">
+            <span id="tile-popup-category" class="text-[11px] font-black uppercase tracking-widest">KARTU</span>
+            <button type="button" onclick="dismissTilePopup()" class="text-white/80 hover:text-white text-lg font-bold leading-none">&times;</button>
+          </div>
+          <div class="p-5 space-y-3">
+            <div>
+              <h3 id="tile-popup-title" class="text-xl font-black text-white">NAMA PETAK</h3>
+              <p id="tile-popup-subtitle" class="text-xs font-semibold text-slate-400 mt-0.5">Keterangan</p>
+            </div>
+            <p id="tile-popup-desc" class="text-sm text-slate-200 leading-relaxed bg-slate-950/70 border border-slate-800 rounded-2xl p-3.5"></p>
+            <div class="flex items-center justify-between pt-1">
+              <span id="tile-popup-amount" class="px-3 py-1.5 rounded-xl text-xs font-black bg-slate-800 text-amber-300"></span>
+              <button type="button" onclick="dismissTilePopup()" class="px-4 py-2 rounded-xl text-xs font-black bg-emerald-400 hover:bg-emerald-300 text-slate-950 transition">Lanjutkan</button>
+            </div>
+          </div>
         </div>
       </div>
 
-      <!-- VIEW 3: STAGE GAME LAIN (ULAR TANGGA, DOMINO, UNO, LUDO) -->
-      <section id="other-game-stage" class="hidden w-full max-w-5xl mx-auto h-full max-h-[calc(100dvh-76px)] bg-slate-900/90 border border-slate-800 rounded-3xl p-3 sm:p-4 flex flex-col gap-3 shadow-2xl overflow-hidden">
-        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-2 shrink-0">
-          <div class="flex items-center gap-2.5">
-            <div id="other-game-icon" class="w-10 h-10 rounded-xl bg-slate-800 border border-slate-700 flex items-center justify-center text-2xl">🎲</div>
-            <div>
-              <div class="flex items-center gap-2">
-                <h2 id="other-game-title" class="text-base sm:text-lg font-black text-white">Nama Game</h2>
-                <span id="other-game-badge" class="text-[10px] font-black uppercase tracking-widest px-2.5 py-0.5 rounded-full bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">LIVE</span>
-              </div>
-              <p class="text-[11px] text-slate-400">Room: <code id="other-game-room-ns" class="text-amber-300 font-mono">NUSA88</code></p>
-            </div>
-          </div>
-
-          <div class="flex items-center gap-2">
-            <button type="button" onclick="startOtherGameFromDashboard()" class="px-3 py-1.5 rounded-xl text-xs font-black bg-emerald-400 hover:bg-emerald-300 text-slate-950 transition">▶ Mulai / Reset</button>
-            <a id="other-game-pad-link" href="#" target="_blank" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-700 text-cyan-300 border border-slate-700 transition">Pad HP ↗</a>
-            <button type="button" onclick="openGameSwitcher()" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-700 text-white border border-slate-700 transition">← Daftar</button>
-          </div>
-        </div>
-
-        <div class="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-3 overflow-hidden">
-          <div id="other-game-board" class="lg:col-span-8 bg-slate-950/80 border border-slate-800 rounded-2xl p-3 flex flex-col overflow-y-auto"></div>
-
-          <aside class="lg:col-span-4 bg-slate-950/80 border border-slate-800 rounded-2xl p-3 flex flex-col gap-2.5 overflow-hidden">
-            <div class="flex items-center justify-between">
-              <span class="text-[11px] font-black uppercase tracking-wider text-slate-300">Pemain & Giliran</span>
-              <span id="other-game-round" class="text-[10px] font-mono text-amber-300">RONDE #1</span>
-            </div>
-            <div id="other-game-players" class="space-y-1.5 overflow-y-auto max-h-44 pr-0.5"></div>
-
-            <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-2.5 text-xs text-slate-200" id="other-game-status-box">
-              Menunggu aksi dari Pad HP atau klik Mulai.
-            </div>
-
-            <div class="flex-1 min-h-0 flex flex-col">
-              <div class="text-[10px] font-black uppercase tracking-wider text-slate-400 mb-1">Log Aktivitas</div>
-              <div id="other-game-logs" class="flex-1 overflow-y-auto space-y-1 pr-0.5 text-[11px] text-slate-300"></div>
-            </div>
-          </aside>
-        </div>
-      </section>
-
+      <div id="standby-overlay" class="absolute inset-0 rounded-2xl bg-slate-950/85 backdrop-blur-sm border border-slate-700/80 flex flex-col items-center justify-center p-6 text-center z-20">
+        <span class="text-[11px] font-extrabold uppercase tracking-widest px-3 py-1 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 mb-3">Dashboard Siap • Menunggu Pad HP</span>
+        <h2 class="text-xl sm:text-2xl font-black text-white mb-2">Menunggu Pad Menekan Mulai Game</h2>
+        <p id="standby-status-text" class="text-xs sm:text-sm text-slate-300 max-w-md mb-4">1. Dashboard aktif. 2. Hubungkan minimal 2 hingga 4 Pad HP ke room ini. 3. Tekan tombol <strong>MULAI GAME</strong> di Pad HP untuk membuka game.</p>
+        <div id="standby-pad-pills" class="flex flex-wrap items-center justify-center gap-2 text-xs font-bold"></div>
+      </div>
     </div>
+
+    <!-- VIEW 3: STAGE GAME LAIN (LUDO, ULAR TANGGA, DOMINO, UNO) -->
+    <section id="other-game-stage" class="hidden w-full max-w-6xl mx-auto h-[calc(100dvh-96px)] bg-slate-900/90 border border-slate-700/70 rounded-3xl p-4 flex flex-col gap-3 shadow-2xl overflow-hidden">
+      <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-2.5 shrink-0">
+        <div class="flex items-center gap-2.5">
+          <div id="other-game-icon" class="w-10 h-10 rounded-xl bg-slate-800 border border-slate-700 flex items-center justify-center text-2xl">🎯</div>
+          <div>
+            <div class="flex items-center gap-2">
+              <h2 id="other-game-title" class="text-base sm:text-lg font-black text-white">Nama Game</h2>
+              <span class="text-[10px] font-black uppercase tracking-widest px-2.5 py-0.5 rounded-full bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">LIVE</span>
+            </div>
+            <p class="text-[11px] text-slate-400">Room: <code id="other-game-room-ns" class="text-amber-300 font-mono">NUSA88</code></p>
+          </div>
+        </div>
+        <div class="flex items-center gap-2">
+          <button type="button" onclick="startOtherGameFromDashboard()" class="px-3 py-1.5 rounded-xl text-xs font-black bg-emerald-400 hover:bg-emerald-300 text-slate-950 transition">▶ Mulai / Reset</button>
+          <a id="other-game-pad-link" href="#" target="_blank" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-700 text-cyan-300 border border-slate-700 transition">Pad HP ↗</a>
+          <button type="button" onclick="openGameSwitcher()" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-700 text-white border border-slate-700 transition">← Hub</button>
+        </div>
+      </div>
+
+      <div class="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-3 overflow-hidden">
+        <div id="other-game-board" class="lg:col-span-8 bg-slate-950/80 border border-slate-800 rounded-2xl p-3 flex flex-col overflow-y-auto"></div>
+        <aside class="lg:col-span-4 bg-slate-950/80 border border-slate-800 rounded-2xl p-3 flex flex-col gap-2.5 overflow-hidden">
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] font-black uppercase tracking-wider text-slate-300">Pemain & Giliran</span>
+            <span id="other-game-round" class="text-[10px] font-mono text-amber-300">RONDE #1</span>
+          </div>
+          <div id="other-game-players" class="space-y-1.5 overflow-y-auto max-h-44 pr-0.5"></div>
+          <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-2.5 text-xs text-slate-200" id="other-game-status-box">Menunggu aksi dari Pad HP.</div>
+          <div class="flex-1 min-h-0 flex flex-col">
+            <div class="text-[10px] font-black uppercase tracking-wider text-slate-400 mb-1">Log Aktivitas</div>
+            <div id="other-game-logs" class="flex-1 overflow-y-auto space-y-1 pr-0.5 text-[11px] text-slate-300"></div>
+          </div>
+        </aside>
+      </div>
+    </section>
+
   </main>
 
   <script>
-    /**
-     * Katalog 5 game.
-     * Monopoli diarahkan ke /game/monopoli.js (salinan game.js asli agar tidak diubah).
-     * Game 2-5 memakai modul terpisah agar tidak saling menimpa state/CSS.
-     */
     const GAMES_CATALOG = [
       {
         id: "monopoli",
         name: "Monopoli Nusantara",
-        icon: "🇮🇩",
-        accent: "from-emerald-500 to-teal-600",
+        shortTitle: "MONOPOLI NUSANTARA",
+        badge: "PILIHAN P1 • SIAP MULAI",
+        icon: "🏛️",
+        posterBg: "from-amber-900/90 via-amber-950 to-slate-950",
+        borderClass: "border-amber-400/70",
         scriptPath: "/game/monopoli.js",
         fallbackPaths: ["/game.js"],
-        padUrl: (room) => `pad.html?game=monopoli&room=${encodeURIComponent(room)}`,
-        players: "2–4 Pemain",
-        status: "Siap (Engine Asli)",
-        desc: "Papan 40 petak Nusantara, sewa, bangun rumah/hotel, jual aset 80%, dan Radio PTT."
+        padUrl: (room) => `pad.html?game=monopoli&room=${encodeURIComponent(room)}`
+      },
+      {
+        id: "ludo",
+        name: "Ludo Arena",
+        shortTitle: "LUDO ARENA",
+        badge: "4 BIDAK • DADU 6",
+        icon: "🎯",
+        posterBg: "from-sky-800/90 via-blue-950 to-slate-950",
+        borderClass: "border-sky-400/60",
+        scriptPath: "/game/ludo.js",
+        fallbackPaths: [],
+        padUrl: (room) => `pad.html?game=ludo&room=${encodeURIComponent(room)}`
       },
       {
         id: "ular-tangga",
         name: "Ular Tangga",
+        shortTitle: "ULAR TANGGA",
+        badge: "100 PETAK • PINTAS",
         icon: "🐍",
-        accent: "from-amber-500 to-orange-600",
+        posterBg: "from-teal-800/90 via-emerald-950 to-slate-950",
+        borderClass: "border-emerald-400/60",
         scriptPath: "/game/ular-tangga.js",
         fallbackPaths: [],
-        padUrl: (room) => `pad.html?game=ular-tangga&room=${encodeURIComponent(room)}`,
-        players: "2–4 Pemain",
-        status: "Modul Terpisah",
-        desc: "Balapan 100 petak dengan tangga pintas dan ular jebakan. Isolasi room terpisah."
+        padUrl: (room) => `pad.html?game=ular-tangga&room=${encodeURIComponent(room)}`
       },
       {
         id: "domino",
-        name: "Domino",
+        name: "Domino Gaple",
+        shortTitle: "DOMINO GAPLE",
+        badge: "BALAK • 2-4 PEMAIN",
         icon: "🁣",
-        accent: "from-rose-500 to-pink-600",
+        posterBg: "from-rose-900/90 via-red-950 to-slate-950",
+        borderClass: "border-rose-400/60",
         scriptPath: "/game/domino.js",
         fallbackPaths: [],
-        padUrl: (room) => `pad.html?game=domino&room=${encodeURIComponent(room)}`,
-        players: "2–4 Pemain",
-        status: "Modul Terpisah",
-        desc: "Susun kartu balak sesuai ujung papan dengan sinkronisasi tangan rahasia di Pad HP."
+        padUrl: (room) => `pad.html?game=domino&room=${encodeURIComponent(room)}`
       },
       {
         id: "uno",
-        name: "UNO",
+        name: "UNO Party",
+        shortTitle: "UNO PARTY",
+        badge: "KARTU AKSI • +2",
         icon: "🃏",
-        accent: "from-red-500 to-yellow-500",
+        posterBg: "from-orange-800/90 via-fuchsia-950 to-slate-950",
+        borderClass: "border-orange-400/60",
         scriptPath: "/game/uno.js",
         fallbackPaths: [],
-        padUrl: (room) => `pad.html?game=uno&room=${encodeURIComponent(room)}`,
-        players: "2–4 Pemain",
-        status: "Modul Terpisah",
-        desc: "Kartu aksi Skip, Reverse, Draw +2/+4, dan tombol UNO! dengan state per room."
-      },
-      {
-        id: "ludo",
-        name: "Ludo",
-        icon: "🎯",
-        accent: "from-sky-500 to-indigo-600",
-        scriptPath: "/game/ludo.js",
-        fallbackPaths: [],
-        padUrl: (room) => `pad.html?game=ludo&room=${encodeURIComponent(room)}`,
-        players: "2–4 Pemain",
-        status: "Modul Terpisah",
-        desc: "4 bidak per warna, zona aman, dan lempar dadu 6 untuk keluar kandang."
+        padUrl: (room) => `pad.html?game=uno&room=${encodeURIComponent(room)}`
       }
+    ];
+
+    const SLOT_META = [
+      { label: "P1 • LEADER", name: "HP 1 (Merah)", color: "#f43f5e", boxClass: "border-amber-400/80 bg-amber-500/10" },
+      { label: "P2", name: "HP 2 (Biru)", color: "#0ea5e9", boxClass: "border-sky-500/50 bg-sky-950/35" },
+      { label: "P3", name: "HP 3 (Emas)", color: "#f59e0b", boxClass: "border-emerald-500/50 bg-emerald-950/35" },
+      { label: "P4", name: "HP 4 (Hijau)", color: "#10b981", boxClass: "border-rose-500/50 bg-rose-950/35" }
     ];
 
     const urlParams = new URLSearchParams(window.location.search);
     let roomCode = (urlParams.get("room") || "NUSA88").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 10) || "NUSA88";
-    let activeGameId = null; // null = tampilkan pemilih game dulu
+    let selectedGameId = "monopoli";
+    let activeGameId = null; // null = di Hub Utama
     let loadedScripts = new Set();
 
-    // State Monopoli (hanya dipakai saat activeGameId === "monopoli")
     let Game = null;
     let selectedTileId = 1;
     let gameState = null;
-
-    // State terisolasi untuk game 2-5
     let otherGameState = null;
     let otherGameEngine = null;
 
     let ws = null;
-      // Game 2-5: muat engine & render papan live tanpa menyentuh papan/state Monopoli
+    let reconnectTimer = null;
+    let isDashboardActive = false;
+    let connectedPadSlots = new Set();
+    let serverDashboardCount = 0;
+    let lastShownPopupId = null;
+    let popupAutoHideTimer = null;
+    let audioUnlocked = false;
+    let activeDashboardAudio = null;
+
+    function getGameMeta(id) {
+      return GAMES_CATALOG.find((g) => g.id === id) || GAMES_CATALOG[0];
+    }
+
+    function getNamespacedRoom(gameId = activeGameId) {
+      if (!gameId || gameId === "monopoli") return roomCode;
+      return `${gameId.toUpperCase().replace(/[^A-Z0-9]/g, "")}:${roomCode}`;
+    }
+
+    function updateQrJoin() {
+      const qrImg = document.getElementById("qr-join-img");
+      if (!qrImg) return;
+      const joinUrl = `${window.location.origin}/pad.html?game=${encodeURIComponent(selectedGameId)}&room=${encodeURIComponent(roomCode)}&autoconnect=1`;
+      qrImg.src = `https://api.qrserver.com/v1/create-qr-code/?size=120x120&data=${encodeURIComponent(joinUrl)}`;
+    }
+
+    function unlockDashboardAudio() {
+      audioUnlocked = true;
+      const btn = document.getElementById("btn-audio-unlock");
+      if (btn) {
+        btn.textContent = "🔊 Siap";
+        btn.className = "px-2.5 py-2 rounded-xl text-xs font-bold bg-emerald-500/20 text-emerald-200 border border-emerald-500/40 transition";
+      }
+      showToast("Audio papan aktif untuk suara PTT.", "success");
+    }
+
+    function setPttBanner(speakerName) {
+      const banner = document.getElementById("ptt-banner");
+      const text = document.getElementById("ptt-banner-text");
+      if (!banner || !text) return;
+      if (speakerName) {
+        text.textContent = `🎙️ ${speakerName} sedang berbicara (max 5s)...`;
+        banner.classList.remove("hidden");
+      } else {
+        banner.classList.add("hidden");
+      }
+    }
+
+    function playVoiceClipOnDashboard(msg) {
+      if (!msg?.audioData) return;
+      try {
+        if (activeDashboardAudio) { activeDashboardAudio.pause(); activeDashboardAudio = null; }
+        const audio = new Audio(`data:${msg.mimeType || "audio/webm"};base64,${msg.audioData}`);
+        activeDashboardAudio = audio;
+        audio.play().catch(() => {
+          if (!audioUnlocked) showToast("Klik 'Audio' di header untuk mendengar PTT.", "warn");
+        });
+      } catch (e) {}
+    }
+
+    function toggleFullscreen() {
+      if (!document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => {});
+      else document.exitFullscreen().catch(() => {});
+    }
+
+    document.addEventListener("fullscreenchange", () => {
+      document.getElementById("btn-fullscreen").textContent = document.fullscreenElement ? "✕" : "⛶";
+    });
+
+    function showToast(msg, type = "info") {
+      const wrap = document.getElementById("toast-container");
+      if (!wrap) return;
+      const el = document.createElement("div");
+      const map = {
+        info: "bg-slate-900 border-slate-700 text-slate-100",
+        success: "bg-emerald-950 border-emerald-500/60 text-emerald-200",
+        warn: "bg-amber-950 border-amber-500/60 text-amber-200",
+        danger: "bg-rose-950 border-rose-500/60 text-rose-200"
+      };
+      el.className = `px-4 py-2.5 rounded-2xl border shadow-xl text-xs font-bold ${map[type] || map.info}`;
+      el.textContent = msg;
+      wrap.appendChild(el);
+      setTimeout(() => { el.style.opacity = "0"; setTimeout(() => el.remove(), 250); }, 2500);
+    }
+
+    function renderPlayerSlots() {
+      const list = document.getElementById("player-slots-list");
+      const countPill = document.getElementById("pad-count-pill");
+      if (countPill) countPill.textContent = `${connectedPadSlots.size}/4`;
+      if (!list) return;
+
+      list.innerHTML = SLOT_META.map((slot, idx) => {
+        const online = connectedPadSlots.has(idx);
+        return `
+          <div class="rounded-2xl border ${slot.boxClass} p-2.5 flex items-center justify-between gap-2">
+            <div class="min-w-0">
+              <div class="flex items-center gap-1.5">
+                <span class="w-2 h-2 rounded-full ${online ? "bg-emerald-400" : "bg-slate-600"}"></span>
+                <span class="text-[9px] font-black uppercase tracking-wider text-amber-200">${slot.label} ${online ? "• CONNECTED" : "• STANDBY"}</span>
+              </div>
+              <div class="flex items-center gap-2 mt-1">
+                <span class="w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-black text-white shrink-0" style="background:${slot.color}">P${idx + 1}</span>
+                <div class="min-w-0">
+                  <div class="text-xs font-extrabold text-white truncate">${slot.name}</div>
+                  <div class="text-[10px] text-slate-400">${online ? "Pad terhubung" : "Menunggu Pad"}</div>
+                </div>
+              </div>
+            </div>
+            <span class="text-[9px] font-black px-2 py-1 rounded-lg ${online ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/40" : "bg-slate-800 text-slate-400 border border-slate-700"}">
+              ${idx === 0 ? "UTAMA" : online ? "ON" : "OFF"}
+            </span>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function renderGameCards() {
+      const grid = document.getElementById("game-cards-grid");
+      const meta = getGameMeta(selectedGameId);
+      document.getElementById("selected-game-hint").innerHTML = `Terpilih: <strong class="text-amber-300">${meta.name}</strong>`;
+      document.getElementById("sync-footer-note").innerHTML = `Syncing: <code class="text-amber-300">${meta.scriptPath}</code> • Otomatis membuka halaman permainan`;
+
+      const padHref = meta.padUrl(roomCode);
+      document.getElementById("hub-pad-link").href = padHref;
+      document.getElementById("btn-open-pad-preview").href = padHref;
+      updateQrJoin();
+
+      grid.innerHTML = GAMES_CATALOG.map((g) => {
+        const selected = g.id === selectedGameId;
+        return `
+          <div onclick="chooseGameCard('${g.id}')" ondblclick="launchSelectedGame('${g.id}')" class="hub-card bg-gradient-to-b ${g.posterBg} border ${g.borderClass} ${selected ? "is-selected scale-[1.02]" : "opacity-90 hover:opacity-100"} p-4 min-h-[290px] sm:min-h-[340px] flex flex-col justify-between">
+            <div class="flex items-center justify-between">
+              <span class="text-[9px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full bg-black/45 text-amber-200 border border-white/15">${g.id === "monopoli" ? "CORE" : "MODUL"}</span>
+              <span class="text-xs">${selected ? "👑" : ""}</span>
+            </div>
+            <div class="my-auto flex flex-col items-center justify-center text-center py-4">
+              <div class="w-16 h-16 rounded-2xl bg-black/35 border border-white/20 flex items-center justify-center text-4xl shadow-xl mb-3">${g.icon}</div>
+              <h3 class="text-sm sm:text-base font-black tracking-wide text-white drop-shadow">${g.shortTitle}</h3>
+            </div>
+            <div class="text-center">
+              <span class="inline-block text-[9px] font-extrabold uppercase tracking-wider px-2.5 py-1 rounded-full bg-black/55 text-slate-100 border border-white/15">${g.badge}</span>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function chooseGameCard(gameId) {
+      selectedGameId = gameId;
+      renderGameCards();
+    }
+
+    function openGameSwitcher() {
+      activeGameId = null;
+      document.getElementById("btn-back-hub").classList.add("hidden");
+      document.getElementById("game-switcher-view").classList.remove("hidden");
+      document.getElementById("monopoli-stage").classList.add("hidden");
+      document.getElementById("other-game-stage").classList.add("hidden");
+      renderPlayerSlots();
+      renderGameCards();
+    }
+
+    async function launchSelectedGame(gameId = selectedGameId) {
+      selectedGameId = gameId;
+      activeGameId = gameId;
+      const meta = getGameMeta(gameId);
+
+      // Update query URL agar halaman permainan ter-bookmark/bisa di-refresh langsung
+      const nextUrl = new URL(window.location.href);
+      nextUrl.searchParams.set("game", gameId);
+      nextUrl.searchParams.set("room", roomCode);
+      window.history.replaceState({}, "", nextUrl.toString());
+
+      document.getElementById("btn-back-hub").classList.remove("hidden");
+      document.getElementById("game-switcher-view").classList.add("hidden");
+
+      if (gameId === "monopoli") {
+        document.getElementById("other-game-stage").classList.add("hidden");
+        document.getElementById("monopoli-stage").classList.remove("hidden");
+        const ok = await ensureMonopolyEngineLoaded();
+        if (!ok) {
+          showToast("Engine /game/monopoli.js belum ditemukan.", "warn");
+          return;
+        }
+        if (!gameState) {
+          gameState = Game.createGameState(4, Game.PLAYER_COLORS.map((p) => p.name), roomCode, false);
+        }
+        renderAll();
+        connectWs();
+        return;
+      }
+
       document.getElementById("monopoli-stage").classList.add("hidden");
       document.getElementById("other-game-stage").classList.remove("hidden");
-      document.getElementById("game-phase-badge").textContent = `Modul ${meta.name}`;
       document.getElementById("other-game-icon").textContent = meta.icon;
       document.getElementById("other-game-title").textContent = meta.name;
-      document.getElementById("other-game-room-ns").textContent = getNamespacedRoom();
+      document.getElementById("other-game-room-ns").textContent = getNamespacedRoom(gameId);
       document.getElementById("other-game-pad-link").href = meta.padUrl(roomCode);
 
       otherGameEngine = null;
       otherGameState = null;
-      document.getElementById("other-game-board").innerHTML = `<div class="m-auto text-xs text-slate-400">Memuat engine ${meta.scriptPath}...</div>`;
+      document.getElementById("other-game-board").innerHTML = `<div class="m-auto text-xs text-slate-400">Memuat papan ${meta.name}...</div>`;
 
       try {
         await loadScriptOnce(meta.scriptPath);
-        otherGameEngine = getOtherGameEngine(meta.id);
-        if (otherGameEngine && typeof otherGameEngine.createGameState === "function") {
-          otherGameState = otherGameEngine.createGameState(4, [], roomCode, false);
+        otherGameEngine = getOtherGameEngine(gameId);
+        if (otherGameEngine?.createGameState) {
+          otherGameState = otherGameEngine.createGameState(4, [], roomCode, true);
         }
       } catch (e) {
         showToast(`Gagal memuat ${meta.scriptPath}`, "warn");
@@ -322,7 +570,36 @@
 
       renderOtherGameStage();
       connectWs();
-      showToast(`Mode ${meta.name} aktif.`, "info");
+    }
+
+    function testPadsPing() {
+      if (ws && ws.readyState === WebSocket.OPEN) {
+        ws.send(JSON.stringify({ event: "PING_DASHBOARD", roomCode: getNamespacedRoom(selectedGameId), game: selectedGameId, slotIndex: 0 }));
+      }
+      showToast(`Mengirim sinyal test ke room ${roomCode}...`, "info");
+    }
+
+    function loadScriptOnce(src) {
+      return new Promise((resolve, reject) => {
+        if (loadedScripts.has(src)) return resolve(true);
+        const s = document.createElement("script");
+        s.src = src;
+        s.async = true;
+        s.onload = () => { loadedScripts.add(src); resolve(true); };
+        s.onerror = () => reject(new Error(`Gagal memuat ${src}`));
+        document.head.appendChild(s);
+      });
+    }
+
+    async function ensureMonopolyEngineLoaded() {
+      if (window.MonopolyGame) { Game = window.MonopolyGame; return true; }
+      for (const p of ["/game/monopoli.js", "/game.js"]) {
+        try {
+          await loadScriptOnce(p);
+          if (window.MonopolyGame) { Game = window.MonopolyGame; return true; }
+        } catch (e) {}
+      }
+      return false;
     }
 
     function getOtherGameEngine(gameId) {
@@ -342,7 +619,7 @@
       if (ws && ws.readyState === WebSocket.OPEN) {
         ws.send(JSON.stringify({
           event: "STATE_SYNC",
-          roomCode: getNamespacedRoom(),
+          roomCode: getNamespacedRoom(activeGameId),
           game: activeGameId,
           state: otherGameState,
           toast: { message: `${getGameMeta(activeGameId).name} dimulai!`, type: "success" }
@@ -357,293 +634,64 @@
       const logsEl = document.getElementById("other-game-logs");
       const statusEl = document.getElementById("other-game-status-box");
       const roundEl = document.getElementById("other-game-round");
-      if (!boardEl || !playersEl || !logsEl || !statusEl) return;
-
       const state = otherGameState;
+
       if (!state) {
-        boardEl.innerHTML = `<div class="m-auto text-center text-xs text-slate-400 space-y-2"><p>Engine <code>/game/${activeGameId}.js</code> belum terbaca.</p><button type="button" onclick="selectGame('${activeGameId}')" class="px-3 py-1.5 rounded-lg bg-slate-800 text-white font-bold">Coba Muat Ulang</button></div>`;
+        boardEl.innerHTML = `<div class="m-auto text-center text-xs text-slate-400 space-y-2"><p>Engine <code>/game/${activeGameId}.js</code> belum terbaca.</p><button type="button" onclick="launchSelectedGame('${activeGameId}')" class="px-3 py-1.5 rounded-lg bg-slate-800 text-white font-bold">Muat Ulang</button></div>`;
         return;
       }
 
-      if (roundEl) roundEl.textContent = `RONDE #${state.turnNumber || 1}`;
+      roundEl.textContent = `RONDE #${state.turnNumber || 1}`;
       statusEl.textContent = state.lastMessage || "Siap dimainkan.";
 
       playersEl.innerHTML = (state.players || []).map((p, i) => {
         const isTurn = state.started && i === state.currentPlayerIndex;
-        const extra = activeGameId === "ular-tangga"
-          ? `Petak ${p.position}`
-          : activeGameId === "ludo"
-          ? `Finish ${p.finishedTokens || 0}/4`
-          : `${(p.hand || []).length} kartu`;
-        return `
-          <div class="px-2.5 py-1.5 rounded-xl border flex items-center justify-between text-xs ${isTurn ? "bg-amber-500/15 border-amber-400 text-white" : "bg-slate-900 border-slate-800 text-slate-300"}">
-            <div class="flex items-center gap-2 min-w-0">
-              <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${p.colorHex || "#10b981"}"></span>
-              <span class="font-bold truncate">${p.name}</span>
-            </div>
-            <span class="text-[10px] font-mono text-slate-300 shrink-0">${extra}</span>
-          </div>
-        `;
+        const extra = activeGameId === "ular-tangga" ? `Petak ${p.position}` : activeGameId === "ludo" ? `Finish ${p.finishedTokens || 0}/4` : `${(p.hand || []).length} kartu`;
+        return `<div class="px-2.5 py-1.5 rounded-xl border flex items-center justify-between text-xs ${isTurn ? "bg-amber-500/15 border-amber-400 text-white" : "bg-slate-900 border-slate-800 text-slate-300"}"><div class="flex items-center gap-2 min-w-0"><span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${p.colorHex}"></span><span class="font-bold truncate">${p.name}</span></div><span class="text-[10px] font-mono">${extra}</span></div>`;
       }).join("");
 
-      logsEl.innerHTML = (state.logs || []).slice(0, 12).map((l) =>
-        `<div class="px-2 py-1 rounded bg-slate-900/90 border border-slate-800/80"><span class="text-slate-500 mr-1">${l.time}</span>${l.text}</div>`
-      ).join("");
+      logsEl.innerHTML = (state.logs || []).slice(0, 12).map((l) => `<div class="px-2 py-1 rounded bg-slate-900 border border-slate-800/80"><span class="text-slate-500 mr-1">${l.time}</span>${l.text}</div>`).join("");
 
       if (activeGameId === "ular-tangga") {
-        const ladders = (otherGameEngine && otherGameEngine.LADDERS) || {};
-        const snakes = (otherGameEngine && otherGameEngine.SNAKES) || {};
+        const ladders = otherGameEngine?.LADDERS || {};
+        const snakes = otherGameEngine?.SNAKES || {};
         const cells = [];
         for (let r = 9; r >= 0; r--) {
-          const rowNums = [];
-          for (let c = 0; c < 10; c++) {
-            const num = r % 2 === 0 ? r * 10 + c + 1 : r * 10 + (9 - c) + 1;
-            rowNums.push(num);
-          }
+          const rowNums = Array.from({ length: 10 }, (_, c) => r % 2 === 0 ? r * 10 + c + 1 : r * 10 + (9 - c) + 1);
           for (const num of rowNums) {
             const tokens = (state.players || []).filter((p) => p.position === num);
-            const isLadder = Boolean(ladders[num]);
-            const isSnake = Boolean(snakes[num]);
-            const isSel = state.selectedTile === num;
-            cells.push(`
-              <div class="relative aspect-square rounded-lg border ${isSel ? "border-amber-400 ring-1 ring-amber-400" : isLadder ? "border-emerald-500/60 bg-emerald-950/50" : isSnake ? "border-rose-500/60 bg-rose-950/50" : "border-slate-800 bg-slate-900"} p-0.5 flex flex-col justify-between">
-                <span class="text-[9px] font-mono text-slate-400 leading-none">${num}</span>
-                <span class="text-[9px] text-center leading-none">${isLadder ? "🪜" : isSnake ? "🐍" : ""}</span>
-                <div class="flex flex-wrap gap-0.5 justify-center">
-                  ${tokens.map((t) => `<span class="w-3 h-3 rounded-full border border-white" style="background:${t.colorHex}"></span>`).join("")}
-                </div>
-              </div>
-            `);
+            cells.push(`<div class="relative aspect-square rounded-lg border ${state.selectedTile === num ? "border-amber-400 ring-1 ring-amber-400" : ladders[num] ? "border-emerald-500/60 bg-emerald-950/50" : snakes[num] ? "border-rose-500/60 bg-rose-950/50" : "border-slate-800 bg-slate-900"} p-0.5 flex flex-col justify-between"><span class="text-[9px] font-mono text-slate-400 leading-none">${num}</span><span class="text-[9px] text-center leading-none">${ladders[num] ? "🪜" : snakes[num] ? "🐍" : ""}</span><div class="flex flex-wrap gap-0.5 justify-center">${tokens.map((t) => `<span class="w-3 h-3 rounded-full border border-white" style="background:${t.colorHex}"></span>`).join("")}</div></div>`);
           }
         }
-        boardEl.innerHTML = `
-          <div class="flex items-center justify-between text-xs text-slate-300 mb-2">
-            <span>Dadu terakhir: <strong class="text-amber-300">${state.dice || 1}</strong></span>
-            <span>Petak dipilih: <strong class="text-cyan-300">#${state.selectedTile || 1}</strong></span>
-          </div>
-          <div class="grid grid-cols-10 gap-1 flex-1 content-start">${cells.join("")}</div>
-        `;
-        return;
-      }
-
-      if (activeGameId === "domino") {
-        const chainHtml = (state.chain || []).slice(-14).map((t) =>
-          `<div class="px-2.5 py-1.5 rounded-xl bg-amber-50 text-slate-950 font-black text-xs border-2 border-slate-800 shadow shrink-0">[${t.left}|${t.right}]</div>`
-        ).join("");
-        boardEl.innerHTML = `
-          <div class="flex items-center justify-between text-xs text-slate-300 mb-3">
-            <span>Ujung: <strong class="text-amber-300">[${state.boardLeftEnd ?? 0} | ${state.boardRightEnd ?? 0}]</strong></span>
-            <span>Cadangan: <strong class="text-cyan-300">${(state.boneyard || []).length} batu</strong></span>
-          </div>
-          <div class="flex-1 rounded-2xl bg-emerald-950/50 border border-emerald-700/40 p-4 flex items-center gap-2 overflow-x-auto">
-            ${chainHtml || `<span class="text-xs text-slate-400">Belum ada batu di papan.</span>`}
-          </div>
-        `;
-        return;
-      }
-
-      if (activeGameId === "uno") {
+        boardEl.innerHTML = `<div class="flex justify-between text-xs text-slate-300 mb-2"><span>Dadu: <strong class="text-amber-300">${state.dice || 1}</strong></span><span>Petak: <strong class="text-cyan-300">#${state.selectedTile || 1}</strong></span></div><div class="grid grid-cols-10 gap-1">${cells.join("")}</div>`;
+      } else if (activeGameId === "domino") {
+        const chainHtml = (state.chain || []).slice(-14).map((t) => `<div class="px-2.5 py-1.5 rounded-xl bg-amber-50 text-slate-950 font-black text-xs border-2 border-slate-800 shrink-0">[${t.left}|${t.right}]</div>`).join("");
+        boardEl.innerHTML = `<div class="flex justify-between text-xs text-slate-300 mb-3"><span>Ujung: <strong class="text-amber-300">[${state.boardLeftEnd ?? 0}|${state.boardRightEnd ?? 0}]</strong></span><span>Cadangan: <strong class="text-cyan-300">${(state.boneyard || []).length}</strong></span></div><div class="flex-1 rounded-2xl bg-emerald-950/50 border border-emerald-700/40 p-4 flex items-center gap-2 overflow-x-auto">${chainHtml || `<span class="text-xs text-slate-400">Kosong</span>`}</div>`;
+      } else if (activeGameId === "uno") {
         const top = (state.discardPile || [])[state.discardPile.length - 1];
-        const curPlayer = (state.players || [])[state.currentPlayerIndex];
-        const handHtml = (curPlayer && curPlayer.hand || []).map((c, idx) => {
-          const sel = idx === (curPlayer.selectedIdx || 0);
-          return `<div class="px-2.5 py-2 rounded-xl text-xs font-black border ${sel ? "bg-amber-400 text-slate-950 border-white scale-105" : "bg-slate-800 text-white border-slate-700"}">${c.color} ${c.value}</div>`;
-        }).join("");
-        boardEl.innerHTML = `
-          <div class="flex-1 flex flex-col items-center justify-center gap-4">
-            <div class="text-xs uppercase tracking-wider text-slate-400">Warna Aktif: <strong class="text-amber-300">${state.activeColor || "-"}</strong></div>
-            <div class="w-28 h-40 rounded-2xl bg-gradient-to-br from-rose-600 to-amber-500 border-4 border-white shadow-2xl flex flex-col items-center justify-center text-white">
-              <span class="text-[10px] font-black uppercase">UNO</span>
-              <span class="text-2xl font-black mt-1">${top ? top.value : "?"}</span>
-              <span class="text-[10px] font-bold mt-1">${top ? top.color : ""}</span>
-            </div>
-            <div class="w-full">
-              <div class="text-[10px] text-slate-400 mb-1.5 text-center">Kartu ${curPlayer ? curPlayer.name : "Pemain"} (pilih di Pad HP)</div>
-              <div class="flex flex-wrap justify-center gap-1.5 max-h-28 overflow-y-auto">${handHtml}</div>
-            </div>
-          </div>
-        `;
-        return;
-      }
-
-      if (activeGameId === "ludo") {
-        boardEl.innerHTML = `
-          <div class="flex items-center justify-between text-xs text-slate-300 mb-3">
-            <span>Dadu: <strong class="text-amber-300">${state.dice || 1}</strong></span>
-            <span>Jalur: <strong class="text-cyan-300">0 Kandang → 56 Finish</strong></span>
-          </div>
-          <div class="grid grid-cols-2 gap-3 flex-1">
-            ${(state.players || []).map((p) => `
-              <div class="rounded-2xl bg-slate-900 border border-slate-800 p-3 flex flex-col justify-between">
-                <div class="flex items-center justify-between">
-                  <span class="text-xs font-black" style="color:${p.colorHex}">${p.name}</span>
-                  <span class="text-[10px] font-mono text-slate-400">${p.finishedTokens || 0}/4 Finish</span>
-                </div>
-                <div class="grid grid-cols-4 gap-1.5 my-3">
-                  ${(p.tokens || [0, 0, 0, 0]).map((pos, tIdx) => {
-                    const isSel = tIdx === (p.selectedToken || 0) && state.currentPlayerIndex === p.id;
-                    return `<div class="rounded-xl p-2 text-center border ${isSel ? "border-amber-400 bg-amber-500/15" : "border-slate-800 bg-slate-950"}"><div class="text-[9px] text-slate-400">B${tIdx + 1}</div><div class="text-xs font-black text-white">${pos === 0 ? "🏠" : pos}</div></div>`;
-                  }).join("")}
-                </div>
-              </div>
-            `).join("")}
-          </div>
-        `;
+        const cur = (state.players || [])[state.currentPlayerIndex];
+        boardEl.innerHTML = `<div class="flex-1 flex flex-col items-center justify-center gap-4"><div class="text-xs text-slate-400">Warna Aktif: <strong class="text-amber-300">${state.activeColor || "-"}</strong></div><div class="w-28 h-40 rounded-2xl bg-gradient-to-br from-rose-600 to-amber-500 border-4 border-white flex flex-col items-center justify-center text-white"><span class="text-[10px] font-black">UNO</span><span class="text-2xl font-black mt-1">${top ? top.value : "?"}</span><span class="text-[10px]">${top ? top.color : ""}</span></div><div class="flex flex-wrap justify-center gap-1.5">${(cur?.hand || []).map((c, idx) => `<div class="px-2.5 py-2 rounded-xl text-xs font-black border ${idx === (cur.selectedIdx || 0) ? "bg-amber-400 text-slate-950 border-white" : "bg-slate-800 text-white border-slate-700"}">${c.color} ${c.value}</div>`).join("")}</div></div>`;
+      } else if (activeGameId === "ludo") {
+        boardEl.innerHTML = `<div class="grid grid-cols-2 gap-3 flex-1">${(state.players || []).map((p) => `<div class="rounded-2xl bg-slate-900 border border-slate-800 p-3 flex flex-col justify-between"><div class="flex justify-between"><span class="text-xs font-black" style="color:${p.colorHex}">${p.name}</span><span class="text-[10px] font-mono text-slate-400">${p.finishedTokens || 0}/4</span></div><div class="grid grid-cols-4 gap-1.5 my-3">${(p.tokens || [0,0,0,0]).map((pos, tIdx) => `<div class="rounded-xl p-2 text-center border ${tIdx === (p.selectedToken || 0) && state.currentPlayerIndex === p.id ? "border-amber-400 bg-amber-500/15" : "border-slate-800 bg-slate-950"}"><div class="text-[9px] text-slate-400">B${tIdx + 1}</div><div class="text-xs font-black text-white">${pos === 0 ? "🏠" : pos}</div></div>`).join("")}</div></div>`).join("")}</div>`;
       }
     }
 
-      // Game 2-5: tampilkan papan live langsung tanpa menyentuh papan/state Monopoli
-      document.getElementById("monopoli-stage").classList.add("hidden");
-      document.getElementById("other-game-stage").classList.remove("hidden");
-      document.getElementById("game-phase-badge").textContent = `Modul ${meta.name}`;
-      document.getElementById("other-game-icon").textContent = meta.icon;
-      document.getElementById("other-game-title").textContent = meta.name;
-      document.getElementById("other-game-room-ns").textContent = getNamespacedRoom();
-      document.getElementById("other-game-pad-link").href = meta.padUrl(roomCode);
-
-      otherGameEngine = null;
-      otherGameState = null;
-      document.getElementById("other-game-board").innerHTML = `<div class="m-auto text-xs text-slate-400">Memuat papan ${meta.name}...</div>`;
-
-      try {
-        await loadScriptOnce(meta.scriptPath);
-        otherGameEngine = getOtherGameEngine(meta.id);
-        if (otherGameEngine && typeof otherGameEngine.createGameState === "function") {
-          otherGameState = otherGameEngine.createGameState(4, [], roomCode, true);
-        }
-      } catch (e) {
-        showToast(`Gagal memuat ${meta.scriptPath}`, "warn");
-      }
-
-      renderOtherGameStage();
-      connectWs();
-      showToast(`Mode ${meta.name} aktif.`, "info");
-    }
-
-    function loadScriptOnce(src) {
-      return new Promise((resolve, reject) => {
-        if (loadedScripts.has(src)) return resolve(true);
-        const s = document.createElement("script");
-        s.src = src;
-        s.async = true;
-        s.onload = () => { loadedScripts.add(src); resolve(true); };
-        s.onerror = () => reject(new Error(`Gagal memuat ${src}`));
-        document.head.appendChild(s);
-      });
-    }
-
-    async function ensureMonopolyEngineLoaded() {
-      if (window.MonopolyGame) { Game = window.MonopolyGame; return true; }
-      const meta = getGameMeta("monopoli");
-      const candidates = [meta.scriptPath, ...(meta.fallbackPaths || [])];
-      for (const path of candidates) {
-        try {
-          await loadScriptOnce(path);
-          if (window.MonopolyGame) { Game = window.MonopolyGame; return true; }
-        } catch (e) {}
-      }
-      return false;
-    }
-
-    function renderGameCards() {
-      const grid = document.getElementById("game-cards-grid");
-      const roomLabel = document.getElementById("switcher-room-label");
-      if (roomLabel) roomLabel.textContent = roomCode;
-      if (!grid) return;
-
-      grid.innerHTML = GAMES_CATALOG.map((g) => {
-        const isCurrent = activeGameId === g.id;
-        return `
-          <div class="group rounded-2xl bg-slate-900/90 border ${isCurrent ? "border-amber-400 ring-1 ring-amber-400/50" : "border-slate-800 hover:border-slate-600"} p-4 flex flex-col justify-between gap-4 transition">
-            <div>
-              <div class="flex items-start justify-between gap-2 mb-3">
-                <div class="w-12 h-12 rounded-2xl bg-gradient-to-br ${g.accent} flex items-center justify-center text-2xl shadow-lg">${g.icon}</div>
-                <span class="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700">${g.status}</span>
-              </div>
-              <h3 class="text-base font-black text-white">${g.name}</h3>
-              <p class="text-xs text-slate-400 mt-1 leading-relaxed">${g.desc}</p>
-            </div>
-            <div class="flex items-center justify-between pt-2 border-t border-slate-800/80">
-              <span class="text-[11px] font-semibold text-slate-400">${g.players}</span>
-              <button type="button" onclick="selectGame('${g.id}')" class="px-3.5 py-1.5 rounded-xl text-xs font-black bg-emerald-400 hover:bg-emerald-300 text-slate-950 transition">
-                Pilih Game →
-              </button>
-            </div>
-          </div>
-        `;
-      }).join("");
-    }
-
-    function openGameSwitcher() {
-      activeGameId = null;
-      document.getElementById("header-game-title").textContent = "Pilih Game Hub";
-      document.getElementById("game-phase-badge").textContent = "Menu Pilihan Game";
-      document.getElementById("game-switcher-view").classList.remove("hidden");
-      document.getElementById("monopoli-stage").classList.add("hidden");
-      document.getElementById("other-game-stage").classList.add("hidden");
-      renderGameCards();
-    }
-
-    async function selectGame(gameId) {
-      const meta = getGameMeta(gameId);
-      activeGameId = meta.id;
-      document.getElementById("header-game-title").textContent = meta.name;
-      document.getElementById("game-switcher-view").classList.add("hidden");
-
-      if (meta.id === "monopoli") {
-        document.getElementById("other-game-stage").classList.add("hidden");
-        document.getElementById("monopoli-stage").classList.remove("hidden");
-
-        const ok = await ensureMonopolyEngineLoaded();
-        if (!ok) {
-          showToast("Engine monopoli.js / game.js belum ditemukan di server.", "warn");
-          return;
-        }
-        if (!gameState) {
-          gameState = Game.createGameState(4, Game.PLAYER_COLORS.map((p) => p.name), roomCode, false);
-        }
-        renderAll();
-        connectWs();
-        showToast("Monopoli Nusantara aktif.", "success");
-        return;
-      }
-
-      // Game 2-5: tampilkan stage terisolasi tanpa menyentuh papan/state Monopoli
-      document.getElementById("monopoli-stage").classList.add("hidden");
-      document.getElementById("other-game-stage").classList.remove("hidden");
-      document.getElementById("game-phase-badge").textContent = `Modul ${meta.name}`;
-      document.getElementById("other-game-icon").textContent = meta.icon;
-      document.getElementById("other-game-title").textContent = meta.name;
-      document.getElementById("other-game-desc").textContent = meta.desc;
-      document.getElementById("other-game-script").textContent = meta.scriptPath;
-      document.getElementById("other-game-room-ns").textContent = getNamespacedRoom();
-      document.getElementById("other-game-pad-link").href = meta.padUrl(roomCode);
-
-      // Coba muat script modul jika sudah ada di GitHub (/game/<id>.js)
-      loadScriptOnce(meta.scriptPath).catch(() => {});
-      connectWs();
-      showToast(`Mode ${meta.name} dipilih (room terisolasi).`, "info");
-    }
-
-    // --- Bagian Monopoli (dipertahankan) ---
+    // --- Monopoli Helpers ---
     function dismissTilePopup() {
       if (popupAutoHideTimer) { clearTimeout(popupAutoHideTimer); popupAutoHideTimer = null; }
-      const popupEl = document.getElementById("tile-state-popup");
-      if (popupEl) popupEl.classList.add("hidden");
+      document.getElementById("tile-state-popup")?.classList.add("hidden");
     }
 
     function renderTileStatePopup() {
       const popupEl = document.getElementById("tile-state-popup");
-      const info = gameState && gameState.tilePopup;
+      const info = gameState?.tilePopup;
       if (!popupEl || !info || !gameState.started || gameState.isMoving || gameState.isRolling) return;
       if (info.id === lastShownPopupId) return;
       lastShownPopupId = info.id;
 
-      const banner = document.getElementById("tile-popup-banner");
-      const card = document.getElementById("tile-popup-card");
       const accent = info.accent || "#10b981";
-      banner.style.backgroundColor = accent;
-      card.style.borderColor = accent;
+      document.getElementById("tile-popup-banner").style.backgroundColor = accent;
+      document.getElementById("tile-popup-card").style.borderColor = accent;
       document.getElementById("tile-popup-category").textContent = info.category || "INFO PETAK";
       document.getElementById("tile-popup-title").textContent = info.title || "";
       document.getElementById("tile-popup-subtitle").textContent = info.subtitle || "";
@@ -675,89 +723,63 @@
       } else if (msg.event === "JOIN_ROOM" && msg.role === "pad" && typeof msg.slotIndex === "number") {
         connectedPadSlots.add(msg.slotIndex);
       }
+      renderPlayerSlots();
     }
 
-    function renderDiagBadge(wsStateLabel) {
+    function renderDiagBadge(label) {
       const diagEl = document.getElementById("diag-status-badge");
       if (!diagEl) return;
       const dashCount = Math.max(serverDashboardCount, isDashboardActive ? 1 : 0);
-      diagEl.textContent = `WS: ${wsStateLabel} | Dash: ${dashCount} | Pad: ${connectedPadSlots.size} | ${lastWsDebug}`;
+      diagEl.textContent = `${label} • Dash:${dashCount} • Pad:${connectedPadSlots.size}`;
     }
 
     function updateFlowBadges() {
-      if (!Game || !gameState) return;
+      renderDiagBadge(isDashboardActive ? "WS:OK" : "WS:WAIT");
+      if (!Game || !gameState || activeGameId !== "monopoli") return;
+
       const padCount = connectedPadSlots.size;
-      const phaseBadge = document.getElementById("game-phase-badge");
       const overlayEl = document.getElementById("standby-overlay");
       const statusText = document.getElementById("standby-status-text");
       const pillsWrap = document.getElementById("standby-pad-pills");
 
-      if (phaseBadge && activeGameId === "monopoli") {
-        if (gameState.started) {
-          phaseBadge.textContent = "Tahap 4: Game Aktif";
-          phaseBadge.className = "text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30";
-        } else if (padCount >= 2) {
-          phaseBadge.textContent = `Tahap 2/3: ${padCount} Pad • Menunggu Mulai`;
-          phaseBadge.className = "text-[10px] font-bold px-2 py-0.5 rounded-full bg-cyan-500/15 text-cyan-300 border border-cyan-500/30";
-        } else {
-          phaseBadge.textContent = isDashboardActive ? "Tahap 1: Menunggu Pad" : "Menghubungkan...";
-          phaseBadge.className = "text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30";
-        }
-      }
-
-      renderDiagBadge(isDashboardActive ? "OPEN" : "WAIT");
-
       if (overlayEl) {
-        if (gameState.started) overlayEl.classList.add("hidden");
-        else {
-          overlayEl.classList.remove("hidden");
-          if (!isDashboardActive) statusText.textContent = "Menghubungkan Dashboard ke server Railway...";
-          else if (padCount < 2) statusText.textContent = `Dashboard aktif. Hubungkan minimal 2 hingga 4 Pad HP ke room ${roomCode} (saat ini ${padCount} HP terhubung).`;
-          else statusText.textContent = `Dashboard aktif & ${padCount} Pad HP terhubung! Silakan tekan tombol MULAI GAME di Pad HP untuk membuka game.`;
+        overlayEl.classList.toggle("hidden", Boolean(gameState.started));
+        if (!gameState.started) {
+          statusText.textContent = !isDashboardActive
+            ? "Menghubungkan Dashboard ke server Railway..."
+            : padCount < 2
+            ? `Dashboard aktif. Hubungkan minimal 2 hingga 4 Pad HP ke room ${roomCode} (${padCount} HP terhubung).`
+            : `Dashboard aktif & ${padCount} Pad HP terhubung! Tekan MULAI GAME di Pad HP.`;
         }
       }
 
       if (pillsWrap) {
-        pillsWrap.innerHTML = "";
-        for (let i = 0; i < 4; i++) {
+        pillsWrap.innerHTML = Array.from({ length: 4 }, (_, i) => {
           const active = connectedPadSlots.has(i);
-          const span = document.createElement("span");
-          span.className = `px-3 py-1 rounded-full border ${active ? "bg-emerald-500/20 border-emerald-400/50 text-emerald-200" : "bg-slate-900 border-slate-700 text-slate-400"}`;
-          span.textContent = `HP ${i + 1}: ${active ? "Terhubung ✓" : "Menunggu"}`;
-          pillsWrap.appendChild(span);
-        }
+          return `<span class="px-3 py-1 rounded-full border ${active ? "bg-emerald-500/20 border-emerald-400/50 text-emerald-200" : "bg-slate-900 border-slate-700 text-slate-400"}">HP ${i + 1}: ${active ? "Terhubung ✓" : "Menunggu"}</span>`;
+        }).join("");
       }
     }
 
     function startGameFromPad(action) {
       if (!Game || activeGameId !== "monopoli") return;
-      const padCount = Math.max(connectedPadSlots.size, Number(action && action.playerCount) || 0);
-      if (!isDashboardActive) { showToast("Dashboard belum aktif sepenuhnya.", "warn"); return; }
-      if (padCount < 2 || padCount > 4) { showToast(`Minimal 2 pemain hingga 4 pemain harus terhubung (saat ini ${connectedPadSlots.size}).`, "warn"); return; }
-
-      const requestedCount = Math.max(2, Math.min(4, Number(action.playerCount) || padCount));
-      const finalCount = connectedPadSlots.size >= 2 ? Math.min(connectedPadSlots.size, requestedCount) : requestedCount;
-      const names = Array.from({ length: finalCount }, (_, i) => Game.PLAYER_COLORS[i].name);
-
-      gameState = Game.createGameState(finalCount, names, roomCode, true);
+      const padCount = Math.max(connectedPadSlots.size, Number(action?.playerCount) || 0);
+      if (padCount < 2 || padCount > 4) { showToast(`Minimal 2 pemain (${connectedPadSlots.size} terhubung).`, "warn"); return; }
+      const finalCount = connectedPadSlots.size >= 2 ? Math.min(connectedPadSlots.size, Math.max(2, Math.min(4, Number(action.playerCount) || padCount))) : padCount;
+      gameState = Game.createGameState(finalCount, Array.from({ length: finalCount }, (_, i) => Game.PLAYER_COLORS[i].name), roomCode, true);
       selectedTileId = 0;
       lastShownPopupId = null;
       renderAll();
       syncStateOut({ message: `Pad memulai game (${finalCount} pemain)!`, type: "success" });
-      showToast(`Game dimulai dengan ${finalCount} pemain!`, "success");
     }
 
     function resetLobby() {
-      if (activeGameId !== "monopoli" || !Game) {
-        openGameSwitcher();
-        return;
-      }
-      const padCount = connectedPadSlots.size;
-      gameState = Game.createGameState(Math.max(2, padCount || 4), Game.PLAYER_COLORS.map((p) => p.name), roomCode, false);
+      if (activeGameId !== "monopoli" || !Game) { openGameSwitcher(); return; }
+      gameState = Game.createGameState(Math.max(2, connectedPadSlots.size || 4), Game.PLAYER_COLORS.map((p) => p.name), roomCode, false);
       selectedTileId = 0;
       lastShownPopupId = null;
       renderAll();
-      syncStateOut({ message: "Lobby direset. Menunggu Pad menekan Mulai Game.", type: "info" });
+      syncStateOut({ message: "Lobby direset.", type: "info" });
     }
 
     function connectWs() {
@@ -765,7 +787,7 @@
       if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null; }
       if (ws) { try { ws.onclose = null; ws.close(); } catch (e) {} }
 
-      const targetRoom = getNamespacedRoom();
+      const targetRoom = getNamespacedRoom(activeGameId);
       isDashboardActive = false;
       updateFlowBadges();
 
@@ -774,15 +796,10 @@
       badge.className = "text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30";
 
       const proto = window.location.protocol === "https:" ? "wss:" : "ws:";
-      const targetUrl = `${proto}//${window.location.host}`;
-      lastWsDebug = `url=${window.location.host}`;
-      renderDiagBadge("CONNECTING");
-
       try {
-        ws = new WebSocket(targetUrl);
+        ws = new WebSocket(`${proto}//${window.location.host}`);
         ws.onopen = () => {
           isDashboardActive = true;
-          lastWsDebug = "JOIN_SENT";
           badge.textContent = "Terhubung";
           badge.className = "text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30";
           updateFlowBadges();
@@ -794,7 +811,6 @@
             const msg = JSON.parse(ev.data);
             if (msg.roomCode !== targetRoom) return;
             syncConnectedSlotsFromServer(msg);
-            lastWsDebug = msg.event || "MSG";
 
             if (msg.event === "VOICE_LOCKED") { setPttBanner(msg.speakerName); return; }
             if (msg.event === "VOICE_UNLOCKED") { setPttBanner(null); return; }
@@ -802,37 +818,26 @@
 
             if (activeGameId !== "monopoli") {
               if (!otherGameEngine) otherGameEngine = getOtherGameEngine(activeGameId);
-              if (!otherGameState && otherGameEngine) {
-                otherGameState = otherGameEngine.createGameState(4, [], roomCode, true);
-              }
+              if (!otherGameState && otherGameEngine) otherGameState = otherGameEngine.createGameState(4, [], roomCode, true);
               if (msg.event === "STATE_SYNC" && msg.state) {
                 otherGameState = msg.state;
                 renderOtherGameStage();
               } else if (msg.event === "GAME_ACTION" && msg.action && otherGameEngine) {
                 if (typeof msg.action.slotIndex === "number") connectedPadSlots.add(msg.action.slotIndex);
-                if (!otherGameState) otherGameState = otherGameEngine.createGameState(4, [], roomCode, true);
                 const res = otherGameEngine.handlePadAction(otherGameState, msg.action);
                 renderOtherGameStage();
-                if (res && res.changed) {
-                  ws.send(JSON.stringify({
-                    event: "STATE_SYNC",
-                    roomCode: targetRoom,
-                    game: activeGameId,
-                    state: otherGameState,
-                    toast: res.toast || null
-                  }));
+                if (res?.changed) {
+                  ws.send(JSON.stringify({ event: "STATE_SYNC", roomCode: targetRoom, game: activeGameId, state: otherGameState, toast: res.toast || null }));
                 }
-                if (res && res.toast) showToast(res.toast.message, res.toast.type || "info");
+                if (res?.toast) showToast(res.toast.message, res.toast.type || "info");
               }
               return;
             }
 
             if (!Game) return;
-
             if (msg.event === "JOIN_ROOM" && msg.role === "pad") {
               updateFlowBadges();
               syncStateOut();
-              if (typeof msg.slotIndex === "number") showToast(`HP ${msg.slotIndex + 1} terhubung ke Dashboard!`, "success");
             } else if (msg.event === "GAME_ACTION" && msg.action) {
               if (typeof msg.action.slotIndex === "number") connectedPadSlots.add(msg.action.slotIndex);
               if (msg.action.type === "START_GAME") { startGameFromPad(msg.action); return; }
@@ -853,31 +858,17 @@
             } else {
               updateFlowBadges();
             }
-          } catch (e) {
-            lastWsDebug = "PARSE_ERR";
-            renderDiagBadge("ERR");
-          }
+          } catch (e) {}
         };
-        ws.onclose = (ev) => {
+        ws.onclose = () => {
           isDashboardActive = false;
           setPttBanner(null);
-          lastWsDebug = `CLOSE:${ev.code || 0}`;
           badge.textContent = "Terputus";
           badge.className = "text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-500/15 text-rose-300 border border-rose-500/30";
           updateFlowBadges();
           reconnectTimer = setTimeout(connectWs, 2000);
         };
-        ws.onerror = () => {
-          isDashboardActive = false;
-          lastWsDebug = "WS_ERR";
-          badge.textContent = "Error WS";
-          badge.className = "text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-500/15 text-rose-300 border border-rose-500/30";
-          updateFlowBadges();
-        };
       } catch (e) {
-        isDashboardActive = false;
-        lastWsDebug = "CATCH_ERR";
-        updateFlowBadges();
         reconnectTimer = setTimeout(connectWs, 2500);
       }
     }
@@ -885,20 +876,19 @@
     function handleRoomChange(val) {
       roomCode = (val || "NUSA88").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 10) || "NUSA88";
       document.getElementById("room-code-input").value = roomCode;
-      const lbl = document.getElementById("switcher-room-label");
-      if (lbl) lbl.textContent = roomCode;
       connectedPadSlots.clear();
       serverDashboardCount = 0;
-
+      renderPlayerSlots();
+      renderGameCards();
       if (activeGameId === "monopoli" && Game) {
         gameState = Game.createGameState(4, Game.PLAYER_COLORS.map((p) => p.name), roomCode, false);
         renderAll();
       } else if (activeGameId) {
         const meta = getGameMeta(activeGameId);
-        document.getElementById("other-game-room-ns").textContent = getNamespacedRoom();
+        document.getElementById("other-game-room-ns").textContent = getNamespacedRoom(activeGameId);
         document.getElementById("other-game-pad-link").href = meta.padUrl(roomCode);
       }
-      connectWs();
+      if (activeGameId) connectWs();
     }
 
     function renderCenterPanels(centerEl) {
@@ -907,23 +897,7 @@
         const isTurn = gameState.started && idx === gameState.currentPlayerIndex && !p.bankrupt;
         const padOnline = connectedPadSlots.has(idx);
         const owned = Object.values(gameState.ownership).filter((o) => o.ownerId === p.id).length;
-        return `
-          <div class="p-1.5 rounded-lg border ${p.bankrupt ? "bg-slate-900/40 border-slate-700 opacity-50" : isTurn ? "bg-amber-50 border-amber-500 ring-1 ring-amber-400" : "bg-white/90 border-slate-200"}">
-            <div class="flex items-center justify-between gap-1">
-              <div class="flex items-center gap-1 min-w-0">
-                <span class="w-2.5 h-2.5 rounded-full shrink-0 border border-slate-900/30" style="background:${p.colorHex}"></span>
-                <span class="text-[10px] font-extrabold text-slate-900 truncate">${p.name}</span>
-              </div>
-              <span class="text-[8px] font-bold px-1.5 py-0.5 rounded-full ${isTurn ? "bg-amber-400 text-slate-950" : padOnline ? "bg-emerald-100 text-emerald-800" : "bg-slate-200 text-slate-600"}">
-                ${p.bankrupt ? "OUT" : isTurn ? "GILIRAN" : padOnline ? "HP ON" : p.badge}
-              </span>
-            </div>
-            <div class="mt-0.5 flex items-center justify-between text-[9px]">
-              <span class="font-extrabold text-emerald-700">${Game.formatRupiah(p.money)}</span>
-              <span class="text-slate-500">${owned} aset • P${(p.lapsCompleted || 0) + 1}</span>
-            </div>
-          </div>
-        `;
+        return `<div class="p-1.5 rounded-lg border ${p.bankrupt ? "bg-slate-900/40 border-slate-700 opacity-50" : isTurn ? "bg-amber-50 border-amber-500 ring-1 ring-amber-400" : "bg-white/90 border-slate-200"}"><div class="flex items-center justify-between gap-1"><div class="flex items-center gap-1 min-w-0"><span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${p.colorHex}"></span><span class="text-[10px] font-extrabold text-slate-900 truncate">${p.name}</span></div><span class="text-[8px] font-bold px-1.5 py-0.5 rounded-full ${isTurn ? "bg-amber-400 text-slate-950" : padOnline ? "bg-emerald-100 text-emerald-800" : "bg-slate-200 text-slate-600"}">${p.bankrupt ? "OUT" : isTurn ? "GILIRAN" : padOnline ? "HP ON" : p.badge}</span></div><div class="mt-0.5 flex items-center justify-between text-[9px]"><span class="font-extrabold text-emerald-700">${Game.formatRupiah(p.money)}</span><span class="text-slate-500">${owned} aset • P${(p.lapsCompleted || 0) + 1}</span></div></div>`;
       }).join("");
 
       const tile = Game.TILES[selectedTileId] || Game.TILES[0];
@@ -939,73 +913,28 @@
         return `<a href="pad.html?game=monopoli&room=${encodeURIComponent(roomCode)}&slot=${i}" target="_blank" class="px-1.5 py-1 rounded border text-[9px] font-bold flex items-center justify-between ${online ? "bg-emerald-50 border-emerald-400 text-emerald-800" : "bg-white/80 border-slate-200 text-slate-700"}"><span>HP ${i + 1}</span><span>${online ? "●" : "↗"}</span></a>`;
       }).join("");
 
-      const logsHtml = (gameState.logs || []).slice(0, 10).map((item) =>
-        `<div class="px-1.5 py-1 rounded bg-white/80 border border-slate-200/80 text-[9px] text-slate-800 leading-snug"><span class="font-mono text-slate-400 mr-1">${item.time}</span>${item.text}</div>`
-      ).join("");
+      const logsHtml = (gameState.logs || []).slice(0, 10).map((item) => `<div class="px-1.5 py-1 rounded bg-white/80 border border-slate-200/80 text-[9px] text-slate-800 leading-snug"><span class="font-mono text-slate-400 mr-1">${item.time}</span>${item.text}</div>`).join("");
 
       centerEl.innerHTML = `
         <div class="flex flex-col min-h-0 bg-white/75 border border-amber-900/20 rounded-xl p-2 overflow-hidden">
-          <div class="flex items-center justify-between mb-1">
-            <span class="text-[10px] font-black uppercase tracking-wider text-amber-950">Pemain & Slot</span>
-            <span class="text-[9px] font-bold text-emerald-800">${connectedPadSlots.size}/4 HP</span>
-          </div>
+          <div class="flex items-center justify-between mb-1"><span class="text-[10px] font-black uppercase text-amber-950">Pemain & Slot</span><span class="text-[9px] font-bold text-emerald-800">${connectedPadSlots.size}/4 HP</span></div>
           <div class="space-y-1 overflow-y-auto pr-0.5 flex-1">${playersHtml}</div>
-          <div class="mt-1.5 pt-1.5 border-t border-slate-300/70">
-            <div class="text-[9px] font-bold text-slate-600 mb-1">Koneksi Pad HP (${roomCode})</div>
-            <div class="grid grid-cols-2 gap-1">${padLinksHtml}</div>
-          </div>
+          <div class="mt-1.5 pt-1.5 border-t border-slate-300/70"><div class="text-[9px] font-bold text-slate-600 mb-1">Koneksi Pad HP (${roomCode})</div><div class="grid grid-cols-2 gap-1">${padLinksHtml}</div></div>
         </div>
-
         <div class="flex flex-col items-center justify-between bg-white/80 border border-amber-900/20 rounded-xl p-2 text-center overflow-hidden">
-          <div class="w-full flex items-center justify-between text-[9px] font-extrabold text-slate-700">
-            <span>RONDE #${gameState.turnNumber}</span>
-            <span class="px-1.5 py-0.5 rounded-full bg-slate-900 text-amber-300 truncate max-w-[125px]">
-              ${gameState.started ? (cur ? cur.name : "-") : "STANDBY"}
-            </span>
-          </div>
-
-          <div class="my-auto flex flex-col items-center justify-center">
-            <div class="text-[10px] font-black uppercase tracking-widest text-amber-900 mb-1.5">🇮🇩 Nusantara</div>
-            <div class="flex items-center gap-2">
-              <div class="w-11 h-11 rounded-xl bg-white border-2 border-slate-900 shadow flex items-center justify-center text-2xl font-black text-slate-900 ${anim}">${d1}</div>
-              <div class="w-11 h-11 rounded-xl bg-white border-2 border-slate-900 shadow flex items-center justify-center text-2xl font-black text-slate-900 ${anim}">${d2}</div>
-            </div>
-            <p class="mt-2 text-[10px] font-semibold text-slate-800 bg-amber-50 border border-amber-200 rounded-lg px-2 py-1 line-clamp-3">${gameState.lastCardMessage}</p>
-          </div>
-
+          <div class="w-full flex items-center justify-between text-[9px] font-extrabold text-slate-700"><span>RONDE #${gameState.turnNumber}</span><span class="px-1.5 py-0.5 rounded-full bg-slate-900 text-amber-300 truncate max-w-[125px]">${gameState.started ? (cur ? cur.name : "-") : "STANDBY"}</span></div>
+          <div class="my-auto flex flex-col items-center justify-center"><div class="text-[10px] font-black uppercase tracking-widest text-amber-900 mb-1.5">🇮🇩 Nusantara</div><div class="flex items-center gap-2"><div class="w-11 h-11 rounded-xl bg-white border-2 border-slate-900 shadow flex items-center justify-center text-2xl font-black text-slate-900 ${anim}">${d1}</div><div class="w-11 h-11 rounded-xl bg-white border-2 border-slate-900 shadow flex items-center justify-center text-2xl font-black text-slate-900 ${anim}">${d2}</div></div><p class="mt-2 text-[10px] font-semibold text-slate-800 bg-amber-50 border border-amber-200 rounded-lg px-2 py-1 line-clamp-3">${gameState.lastCardMessage}</p></div>
           <div class="text-[9px] font-semibold text-slate-500">START +200k • Jual Aset 80%</div>
         </div>
-
         <div class="flex flex-col min-h-0 gap-1.5 overflow-hidden">
-          <div class="bg-white/80 border border-amber-900/20 rounded-xl p-2 shrink-0">
-            <div class="flex items-center justify-between gap-1">
-              <span class="text-[9px] font-black uppercase text-amber-900 truncate">${tile.badgeIcon || "🏛️"} ${tile.group}</span>
-              <span class="text-[8px] font-bold text-slate-500">${tile.motif || ""}</span>
-            </div>
-            <div class="text-xs font-black text-slate-900 truncate mt-0.5">${tile.name}</div>
-            <div class="mt-1 space-y-0.5 text-[9px] text-slate-700">
-              ${tile.price > 0 ? `<div class="flex justify-between"><span>Harga:</span><strong class="text-slate-900">${Game.formatRupiah(tile.price)}</strong></div>` : ""}
-              ${(tile.type === "property" || tile.type === "station") ? `<div class="flex justify-between"><span>Sewa:</span><strong class="text-emerald-700">${Game.formatRupiah(prop ? Game.getTileRent(tile, prop) : tile.rent)}</strong></div>` : ""}
-              <div class="flex justify-between"><span>Bangunan:</span><strong class="text-amber-800">${Game.formatBuildingLabel(prop)}</strong></div>
-              <div class="flex justify-between"><span>Pemilik:</span><strong style="color:${owner ? owner.colorHex : "#64748b"}">${owner ? owner.name : "Kosong"}</strong></div>
-              ${prop ? `<div class="flex justify-between"><span>Jual Bank:</span><strong class="text-blue-700">${Game.formatRupiah(buyback)}</strong></div>` : ""}
-            </div>
-          </div>
-
-          <div class="flex-1 min-h-0 bg-white/75 border border-amber-900/20 rounded-xl p-2 flex flex-col overflow-hidden">
-            <div class="flex items-center justify-between mb-1">
-              <span class="text-[9px] font-black uppercase text-slate-800">Log Aktivitas</span>
-              <span class="text-[8px] font-bold text-emerald-700">● Live</span>
-            </div>
-            <div class="flex-1 overflow-y-auto space-y-1 pr-0.5">${logsHtml}</div>
-          </div>
+          <div class="bg-white/80 border border-amber-900/20 rounded-xl p-2 shrink-0"><div class="flex items-center justify-between gap-1"><span class="text-[9px] font-black uppercase text-amber-900 truncate">${tile.badgeIcon || "🏛️"} ${tile.group}</span><span class="text-[8px] font-bold text-slate-500">${tile.motif || ""}</span></div><div class="text-xs font-black text-slate-900 truncate mt-0.5">${tile.name}</div><div class="mt-1 space-y-0.5 text-[9px] text-slate-700">${tile.price > 0 ? `<div class="flex justify-between"><span>Harga:</span><strong class="text-slate-900">${Game.formatRupiah(tile.price)}</strong></div>` : ""}${(tile.type === "property" || tile.type === "station") ? `<div class="flex justify-between"><span>Sewa:</span><strong class="text-emerald-700">${Game.formatRupiah(prop ? Game.getTileRent(tile, prop) : tile.rent)}</strong></div>` : ""}<div class="flex justify-between"><span>Bangunan:</span><strong class="text-amber-800">${Game.formatBuildingLabel(prop)}</strong></div><div class="flex justify-between"><span>Pemilik:</span><strong style="color:${owner ? owner.colorHex : "#64748b"}">${owner ? owner.name : "Kosong"}</strong></div>${prop ? `<div class="flex justify-between"><span>Jual Bank:</span><strong class="text-blue-700">${Game.formatRupiah(buyback)}</strong></div>` : ""}</div></div>
+          <div class="flex-1 min-h-0 bg-white/75 border border-amber-900/20 rounded-xl p-2 flex flex-col overflow-hidden"><div class="flex items-center justify-between mb-1"><span class="text-[9px] font-black uppercase text-slate-800">Log Aktivitas</span><span class="text-[8px] font-bold text-emerald-700">● Live</span></div><div class="flex-1 overflow-y-auto space-y-1 pr-0.5">${logsHtml}</div></div>
         </div>
       `;
     }
 
     function renderAll() {
       if (!Game || !gameState) return;
-      document.getElementById("room-code-input").value = roomCode;
       Game.renderBoardToGrid(document.getElementById("board-grid"), gameState, selectedTileId, (tileId) => {
         selectedTileId = tileId;
         renderAll();
@@ -1017,12 +946,12 @@
 
     window.addEventListener("DOMContentLoaded", () => {
       document.getElementById("room-code-input").value = roomCode;
+      renderPlayerSlots();
       renderGameCards();
 
-      // Jika URL menyertakan ?game=monopoli (atau game lain), langsung buka game tersebut
       const initialGame = (urlParams.get("game") || "").toLowerCase();
       if (initialGame && GAMES_CATALOG.some((g) => g.id === initialGame)) {
-        selectGame(initialGame);
+        launchSelectedGame(initialGame);
       } else {
         openGameSwitcher();
       }
