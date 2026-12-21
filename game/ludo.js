@@ -290,9 +290,10 @@
       }
 
       state.mustSelectToken = true;
-      state.lastCardMessage = `${currentPlayer.name} melempar dadu ${roll}. Pilih bidak di Pad HP.`;
-      pushLog(state, state.lastCardMessage);
-      return { changed: true, toast: { message: `Dadu ${roll}! Pilih bidak.`, type: "success" } };
+      state.isRolling = true;
+      state.lastCardMessage = `${currentPlayer.name} sedang mengocok dadu...`;
+      pushLog(state, `${currentPlayer.name} melempar dadu ${roll}. Pilih bidak di Pad HP.`);
+      return { changed: true, toast: { message: `Mengocok dadu...`, type: "info" } };
     }
 
     if (action.type === "MOVE_TOKEN") {
@@ -447,21 +448,25 @@
     gridEl.style.height = "auto";
 
     const dicePips = ["", "⚀", "⚁", "⚂", "⚃", "⚄", "⚅"];
+    const isRolling = Boolean(state && state.isRolling);
     const diceVal = Number((state && (state.diceValue || (state.dice && state.dice[0]))) || 0);
-    const diceIcon = dicePips[diceVal] || "🎲";
+    const rollPip = dicePips[Math.floor(Math.random() * 6) + 1];
+    const diceIcon = isRolling ? rollPip : (dicePips[diceVal] || "🎲");
     const streak = Number((state && state.consecutiveSixes) || 0);
     const curPlayer = players[state ? state.currentPlayerIndex : 0];
     const diceStatusText = state && state.started
-      ? (state.hasRolledThisTurn && diceVal > 0
+      ? (isRolling
+          ? `${curPlayer ? curPlayer.name : "Pemain"}: Mengocok...`
+          : state.hasRolledThisTurn && diceVal > 0
           ? `${curPlayer ? curPlayer.name : "Pemain"}: Dadu ${diceVal}`
           : `Giliran ${curPlayer ? curPlayer.name : "-"}`)
       : "Standby";
 
     const diceOverlayHtml = `
-      <div class="pointer-events-none absolute top-2 left-1/2 -translate-x-1/2 z-20 flex items-center gap-2 px-3 py-1.5 rounded-2xl bg-slate-950/90 border-2 border-amber-400 text-white shadow-xl">
-        <span class="text-xl leading-none">${diceIcon}</span>
+      <div class="pointer-events-none absolute top-2 left-1/2 -translate-x-1/2 z-20 flex items-center gap-2 px-3 py-1.5 rounded-2xl bg-slate-950/90 border-2 border-amber-400 text-white shadow-xl ${isRolling ? "animate-bounce" : ""}">
+        <span class="text-xl leading-none ${isRolling ? "animate-spin" : ""}">${diceIcon}</span>
         <div class="leading-tight text-left">
-          <div class="text-[10px] font-black text-amber-300 uppercase">${diceVal > 0 ? `DADU ${diceVal}` : "DADU"}</div>
+          <div class="text-[10px] font-black text-amber-300 uppercase">${isRolling ? "MENGOCOK..." : diceVal > 0 ? `DADU ${diceVal}` : "DADU"}</div>
           <div class="text-[9px] font-semibold text-slate-200 whitespace-nowrap">${diceStatusText}${streak > 0 ? ` • 6x${streak}` : ""}</div>
         </div>
       </div>
