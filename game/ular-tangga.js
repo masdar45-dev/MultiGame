@@ -12,7 +12,6 @@
     { name: "HP 4 (Hijau)", hex: "#10b981", badge: "HP 4" }
   ];
 
-  // Peta tangga (naik) dan ular (turun) pada papan 1..100
   const LADDERS = {
     4: 25,
     13: 46,
@@ -32,6 +31,32 @@
     89: 53,
     99: 41
   };
+
+  // Mengubah nomor petak 1..100 menjadi koordinat pusat (x, y) dalam skala 0..1000 (boustrophedon)
+  function getCellCenter(num) {
+    const n = Math.max(1, Math.min(100, Number(num) || 1));
+    const idx = n - 1;
+    const rowFromBottom = Math.floor(idx / 10);
+    const colInRow = idx % 10;
+    const col = rowFromBottom % 2 === 0 ? colInRow : 9 - colInRow;
+    const row = 9 - rowFromBottom;
+    return {
+      x: (col + 0.5) * 100,
+      y: (row + 0.5) * 100
+    };
+  }
+
+  function getJumpOverlays() {
+    const ladders = Object.entries(LADDERS).map(([fromStr, to]) => {
+      const from = Number(fromStr);
+      return { type: "ladder", from, to, a: getCellCenter(from), b: getCellCenter(to) };
+    });
+    const snakes = Object.entries(SNAKES).map(([fromStr, to]) => {
+      const from = Number(fromStr);
+      return { type: "snake", from, to, a: getCellCenter(from), b: getCellCenter(to) };
+    });
+    return { ladders, snakes };
+  }
 
   function nowTime() {
     return new Date().toTimeString().slice(0, 5);
@@ -174,6 +199,8 @@
     PLAYER_COLORS,
     LADDERS,
     SNAKES,
+    getCellCenter,
+    getJumpOverlays,
     createGameState,
     handlePadAction
   };
