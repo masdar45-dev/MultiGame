@@ -446,7 +446,29 @@
     gridEl.style.aspectRatio = "1 / 1";
     gridEl.style.height = "auto";
 
-    gridEl.innerHTML = `${cellsHtml.join("")}<div class="board-center hidden"></div>`;
+    const dicePips = ["", "⚀", "⚁", "⚂", "⚃", "⚄", "⚅"];
+    const diceVal = Number((state && (state.diceValue || (state.dice && state.dice[0]))) || 0);
+    const diceIcon = dicePips[diceVal] || "🎲";
+    const streak = Number((state && state.consecutiveSixes) || 0);
+    const curPlayer = players[state ? state.currentPlayerIndex : 0];
+    const diceStatusText = state && state.started
+      ? (state.hasRolledThisTurn && diceVal > 0
+          ? `${curPlayer ? curPlayer.name : "Pemain"}: Dadu ${diceVal}`
+          : `Giliran ${curPlayer ? curPlayer.name : "-"}`)
+      : "Standby";
+
+    const diceOverlayHtml = `
+      <div class="pointer-events-none absolute top-2 left-1/2 -translate-x-1/2 z-20 flex items-center gap-2 px-3 py-1.5 rounded-2xl bg-slate-950/90 border-2 border-amber-400 text-white shadow-xl">
+        <span class="text-xl leading-none">${diceIcon}</span>
+        <div class="leading-tight text-left">
+          <div class="text-[10px] font-black text-amber-300 uppercase">${diceVal > 0 ? `DADU ${diceVal}` : "DADU"}</div>
+          <div class="text-[9px] font-semibold text-slate-200 whitespace-nowrap">${diceStatusText}${streak > 0 ? ` • 6x${streak}` : ""}</div>
+        </div>
+      </div>
+    `;
+
+    gridEl.style.position = "relative";
+    gridEl.innerHTML = `${diceOverlayHtml}${cellsHtml.join("")}<div class="board-center hidden"></div>`;
   }
 
   const LudoGame = {
