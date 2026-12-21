@@ -1,0 +1,650 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Pad Utama — Nusantara Arcade</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      theme: { extend: { fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] } } }
+    }
+  </script>
+  <style>
+    body {
+      font-family: 'Inter', system-ui, sans-serif;
+      background-color: #020617;
+      color: #f8fafc;
+      touch-action: manipulation;
+    }
+    ::-webkit-scrollbar { width: 5px; height: 5px; }
+    ::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.35); border-radius: 9999px; }
+
+    /* Keypad HP Jadul / D-Pad */
+    .dpad-shell {
+      background: radial-gradient(circle at top, #1e293b 0%, #0f172a 75%);
+      border: 2px solid #334155;
+      box-shadow: inset 0 2px 6px rgba(255, 255, 255, 0.08), 0 16px 36px -12px rgba(0, 0, 0, 0.85);
+    }
+    .dpad-btn {
+      background: linear-gradient(180deg, #334155 0%, #1e293b 100%);
+      border: 1.5px solid #475569;
+      box-shadow: 0 4px 0 #090d16, 0 8px 14px rgba(0, 0, 0, 0.45);
+      transition: transform 0.08s ease, box-shadow 0.08s ease, background 0.15s ease;
+    }
+    .dpad-btn:active:not(:disabled),
+    .dpad-btn.is-pressed {
+      transform: translateY(3px);
+      box-shadow: 0 1px 0 #090d16;
+      background: linear-gradient(180deg, #475569 0%, #334155 100%);
+    }
+    .dpad-center {
+      background: radial-gradient(circle at 35% 30%, #34d399 0%, #059669 65%, #064e3b 100%);
+      border: 2px solid #6ee7b7;
+      box-shadow: 0 5px 0 #022c22, 0 10px 22px rgba(16, 185, 129, 0.35);
+      transition: transform 0.08s ease, box-shadow 0.08s ease;
+    }
+    .dpad-center:active:not(:disabled),
+    .dpad-center.is-pressed {
+      transform: translateY(4px);
+      box-shadow: 0 1px 0 #022c22;
+    }
+  </style>
+</head>
+<body class="min-h-dvh w-full flex flex-col bg-slate-950 text-slate-100 select-none">
+
+  <div id="toast-container" class="fixed top-4 left-1/2 -translate-x-1/2 z-50 flex flex-col gap-2 w-[92%] max-w-md pointer-events-none"></div>
+
+  <!-- Header -->
+  <header class="w-full px-3 sm:px-4 py-2.5 bg-slate-900/95 border-b border-slate-800 flex items-center justify-between gap-2 sticky top-0 z-30">
+    <div class="flex items-center gap-2 min-w-0">
+      <span id="ws-dot" class="w-2.5 h-2.5 rounded-full bg-amber-400 shrink-0"></span>
+      <span class="font-extrabold text-xs sm:text-sm tracking-tight text-white truncate">PAD UTAMA</span>
+      <span id="game-pill" class="text-[10px] font-black px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 truncate">MONOPOLI</span>
+    </div>
+
+    <div class="flex items-center gap-1.5">
+      <input id="room-input" type="text" value="NUSA88" maxlength="10" oninput="handleRoomInput(this.value)" onkeydown="if(event.key==='Enter'){ connectToRoom(); }" class="w-20 px-2 py-1.5 rounded-xl bg-slate-800 border border-slate-700 text-xs font-mono font-bold text-amber-300 uppercase text-center focus:outline-none focus:border-emerald-400" />
+      <button id="btn-connect-room" type="button" onclick="connectToRoom()" class="px-2.5 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 active:scale-95 text-xs font-black text-slate-950 transition">Hubungkan</button>
+      <button id="btn-fullscreen" type="button" onclick="toggleFullscreen()" class="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-95 text-xs font-bold text-slate-100 border border-slate-700 transition">⛶</button>
+    </div>
+  </header>
+
+  <main class="flex-1 w-full max-w-xl mx-auto p-3 sm:p-4 flex flex-col gap-3.5">
+
+    <!-- Pemilih Game Cepat (Agar 1 Pad bisa pindah antar 5 game) -->
+    <section class="bg-slate-900/90 border border-slate-800 rounded-2xl p-2.5">
+      <div class="flex items-center justify-between mb-1.5 px-0.5">
+        <span class="text-[10px] font-black uppercase tracking-wider text-slate-400">Mode Game Aktif</span>
+        <span id="room-ns-label" class="text-[10px] font-mono text-amber-300">NUSA88</span>
+      </div>
+      <div id="game-tabs" class="grid grid-cols-5 gap-1.5"></div>
+    </section>
+
+    <!-- Status Pemain & Giliran -->
+    <section id="player-info-card" class="bg-gradient-to-br from-slate-900 to-slate-900/70 border border-slate-800 rounded-2xl p-3.5 flex items-center justify-between gap-3 shadow-lg"></section>
+
+    <!-- KEYPAD HP JADUL (ATAS, KIRI, TENGAH=DADU, KANAN, BAWAH) -->
+    <section class="dpad-shell rounded-3xl p-4 flex flex-col items-center gap-3">
+      <div class="w-full flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-slate-400 px-1">
+        <span>Keypad Navigasi</span>
+        <span class="text-emerald-300">Tengah = Lempar Dadu</span>
+      </div>
+
+      <div class="grid grid-cols-3 gap-2.5 w-full max-w-[270px] aspect-square place-items-center">
+        <!-- Baris 1 -->
+        <div></div>
+        <button id="btn-up" type="button" onclick="sendNav('UP')" class="dpad-btn w-full h-full rounded-2xl flex flex-col items-center justify-center text-white font-black disabled:opacity-35" aria-label="Atas">
+          <span class="text-xl leading-none">▲</span>
+          <span class="text-[9px] text-slate-300 mt-0.5">ATAS</span>
+        </button>
+        <div></div>
+
+        <!-- Baris 2 -->
+        <button id="btn-left" type="button" onclick="sendNav('LEFT')" class="dpad-btn w-full h-full rounded-2xl flex flex-col items-center justify-center text-white font-black disabled:opacity-35" aria-label="Kiri">
+          <span class="text-xl leading-none">◀</span>
+          <span class="text-[9px] text-slate-300 mt-0.5">KIRI</span>
+        </button>
+
+        <button id="btn-roll" type="button" onclick="sendAction('ROLL_DICE')" class="dpad-center w-full h-full rounded-full flex flex-col items-center justify-center text-slate-950 font-black disabled:opacity-35 disabled:grayscale" aria-label="Lempar Dadu">
+          <span class="text-2xl leading-none">🎲</span>
+          <span class="text-[9px] font-black tracking-tight mt-0.5">DADU</span>
+        </button>
+
+        <button id="btn-right" type="button" onclick="sendNav('RIGHT')" class="dpad-btn w-full h-full rounded-2xl flex flex-col items-center justify-center text-white font-black disabled:opacity-35" aria-label="Kanan">
+          <span class="text-xl leading-none">▶</span>
+          <span class="text-[9px] text-slate-300 mt-0.5">KANAN</span>
+        </button>
+
+        <!-- Baris 3 -->
+        <div></div>
+        <button id="btn-down" type="button" onclick="sendNav('DOWN')" class="dpad-btn w-full h-full rounded-2xl flex flex-col items-center justify-center text-white font-black disabled:opacity-35" aria-label="Bawah">
+          <span class="text-xl leading-none">▼</span>
+          <span class="text-[9px] text-slate-300 mt-0.5">BAWAH</span>
+        </button>
+        <div></div>
+      </div>
+
+      <!-- Tombol Akhiri Giliran di bawah keypad -->
+      <button id="btn-end-turn" type="button" onclick="sendAction('END_TURN')" class="w-full py-3.5 px-4 rounded-2xl font-black text-sm tracking-wide bg-gradient-to-r from-amber-400 to-orange-400 hover:from-amber-300 hover:to-orange-300 disabled:opacity-35 disabled:cursor-not-allowed text-slate-950 shadow-lg active:scale-[0.98] transition flex items-center justify-center gap-2">
+        <span>⏭️</span><span>AKHIRI GILIRAN</span>
+      </button>
+    </section>
+
+    <!-- Ide Tambahan: Aksi Cepat (Konfirmasi / Pilih / Kartu / Sinyal) -->
+    <section class="grid grid-cols-3 gap-2">
+      <button id="btn-confirm" type="button" onclick="sendQuickAction('CONFIRM')" class="py-2.5 px-2 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/40 text-emerald-200 text-xs font-black active:scale-95 transition">
+        ✓ PILIH / OK
+      </button>
+      <button id="btn-special" type="button" onclick="sendQuickAction('SPECIAL')" class="py-2.5 px-2 rounded-xl bg-violet-500/20 hover:bg-violet-500/30 border border-violet-500/40 text-violet-200 text-xs font-black active:scale-95 transition">
+        ⚡ AKSI KHUSUS
+      </button>
+      <button id="btn-vibrate" type="button" onclick="pingDashboard()" class="py-2.5 px-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-black active:scale-95 transition">
+        🔔 PANGGIL
+      </button>
+    </section>
+
+    <!-- Radio PTT (Max 5 Detik) -->
+    <section class="bg-slate-900/90 border border-cyan-700/40 rounded-2xl p-3 flex items-center justify-between gap-3">
+      <div class="min-w-0">
+        <div class="flex items-center gap-2">
+          <span class="text-[11px] font-black uppercase tracking-wider text-cyan-300">Radio PTT (Max 5s)</span>
+          <span id="ptt-timer-badge" class="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-slate-800 text-slate-300">Siap</span>
+        </div>
+        <p id="ptt-status-text" class="text-[11px] text-slate-400 truncate mt-0.5">Tahan tombol mic untuk memanggil giliran.</p>
+      </div>
+      <button
+        id="btn-ptt"
+        type="button"
+        onpointerdown="startPtt(event)"
+        onpointerup="stopPtt()"
+        onpointercancel="stopPtt()"
+        onpointerleave="if (isRecordingPtt) stopPtt();"
+        class="px-4 py-3 rounded-xl font-black text-xs bg-cyan-400 hover:bg-cyan-300 disabled:opacity-35 disabled:cursor-not-allowed text-slate-950 active:scale-95 transition shrink-0 flex items-center gap-1.5"
+      >
+        <span>🎙️</span><span id="btn-ptt-label">TAHAN MIC</span>
+      </button>
+    </section>
+
+    <!-- Slot HP 1-4 -->
+    <section class="bg-slate-900/80 border border-slate-800 rounded-2xl p-3">
+      <div class="flex items-center justify-between mb-2">
+        <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Slot HP (1–4 Pemain)</span>
+        <span id="active-turn-indicator" class="text-[11px] font-bold text-emerald-400">Giliran: -</span>
+      </div>
+      <div id="slot-buttons" class="grid grid-cols-2 sm:grid-cols-4 gap-2"></div>
+    </section>
+
+    <!-- Lobby Start Gate -->
+    <section id="start-gate-card" class="bg-gradient-to-br from-slate-900 via-slate-900 to-emerald-950/50 border border-emerald-500/30 rounded-2xl p-4 space-y-3 shadow-lg">
+      <div class="flex items-center justify-between">
+        <span class="text-[11px] font-extrabold uppercase tracking-wider text-emerald-300">Lobby & Mulai Game</span>
+        <span id="lobby-count-badge" class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-slate-800 text-slate-300">0/4 HP Terhubung</span>
+      </div>
+      <p id="start-gate-desc" class="text-xs text-slate-300 leading-relaxed">Hubungkan Pad ke room lalu tekan <strong>MULAI GAME</strong>.</p>
+      <div class="flex items-center gap-2">
+        <select id="player-count-select" class="px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs font-bold text-white focus:outline-none focus:border-emerald-400">
+          <option value="2">2 Pemain</option>
+          <option value="3">3 Pemain</option>
+          <option value="4" selected>4 Pemain</option>
+        </select>
+        <button id="btn-start-game" type="button" onclick="handleStartGame()" disabled class="flex-1 px-5 py-2.5 rounded-xl text-xs font-black bg-amber-400 hover:bg-amber-300 disabled:opacity-35 disabled:cursor-not-allowed text-slate-950 shadow-lg active:scale-95 transition">▶ MULAI GAME</button>
+      </div>
+    </section>
+
+    <!-- Panel Kontekstual Per Game (Monopoli = Beli/Aset, Game Lain = Hint Kontrol) -->
+    <section id="context-box" class="bg-slate-900/90 border border-slate-800 rounded-2xl p-3.5 min-h-[68px] flex items-center justify-between gap-3"></section>
+    <section id="monopoli-assets-section" class="hidden bg-slate-900/80 border border-slate-800 rounded-2xl p-3.5 flex flex-col">
+      <div class="flex items-center justify-between mb-2">
+        <h2 class="text-xs font-bold uppercase tracking-wider text-slate-300">Properti Monopoli</h2>
+        <span class="text-[11px] text-slate-400">Rumah 100k • Hotel 200k</span>
+      </div>
+      <div id="owned-properties-list" class="max-h-48 overflow-y-auto space-y-2 pr-1"></div>
+    </section>
+  </main>
+
+  <script>
+    const GAMES = [
+      { id: "monopoli", label: "Monopoli", icon: "🇮🇩", quickLabel: "BELI TANAH", specialLabel: "JUAL 80%" },
+      { id: "ular-tangga", label: "Ular", icon: "🐍", quickLabel: "CEK PETAK", specialLabel: "BOOST" },
+      { id: "domino", label: "Domino", icon: "🁣", quickLabel: "PASANG", specialLabel: "AMBIL" },
+      { id: "uno", label: "UNO", icon: "🃏", quickLabel: "BUANG", specialLabel: "UNO!" },
+      { id: "ludo", label: "Ludo", icon: "🎯", quickLabel: "KELUARKAN", specialLabel: "BIDAK" }
+    ];
+
+    const DEFAULT_SLOTS = [
+      { id: 0, name: "HP 1 (Merah)", colorHex: "#f43f5e" },
+      { id: 1, name: "HP 2 (Biru)", colorHex: "#0ea5e9" },
+      { id: 2, name: "HP 3 (Emas)", colorHex: "#f59e0b" },
+      { id: 3, name: "HP 4 (Hijau)", colorHex: "#10b981" }
+    ];
+
+    const PTT_MAX_MS = 5000;
+    const urlParams = new URLSearchParams(window.location.search);
+    let activeGame = (urlParams.get("game") || "monopoli").toLowerCase();
+    if (!GAMES.some((g) => g.id === activeGame)) activeGame = "monopoli";
+
+    let roomCode = (urlParams.get("room") || "NUSA88").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 10) || "NUSA88";
+    let selectedSlot = Math.max(0, Math.min(3, Number(urlParams.get("slot") || 0)));
+    let gameState = null;
+    let connectedPlayersCount = 0;
+    let ws = null;
+    let reconnectTimer = null;
+    let isConnected = false;
+
+    // PTT State
+    let voiceLock = null;
+    let isRequestingPtt = false;
+    let isRecordingPtt = false;
+    let mediaRecorder = null;
+    let micStream = null;
+    let audioChunks = [];
+    let pttStartTime = 0;
+    let pttMaxTimer = null;
+    let pttCountdownInterval = null;
+    let activeAudioEl = null;
+
+    function getGameMeta() {
+      return GAMES.find((g) => g.id === activeGame) || GAMES[0];
+    }
+
+    function getNamespacedRoom() {
+      if (activeGame === "monopoli") return roomCode;
+      return `${activeGame.toUpperCase().replace(/[^A-Z0-9]/g, "")}:${roomCode}`;
+    }
+
+    function formatRupiah(n) {
+      return "Rp " + Number(n || 0).toLocaleString("id-ID");
+    }
+
+    function showToast(msg, type = "info") {
+      const wrap = document.getElementById("toast-container");
+      if (!wrap) return;
+      const el = document.createElement("div");
+      const map = {
+        info: "bg-slate-900 border-slate-700 text-slate-100",
+        success: "bg-emerald-950 border-emerald-500/60 text-emerald-200",
+        warn: "bg-amber-950 border-amber-500/60 text-amber-200",
+        danger: "bg-rose-950 border-rose-500/60 text-rose-200"
+      };
+      el.className = `px-4 py-2.5 rounded-2xl border shadow-xl text-xs font-bold ${map[type] || map.info}`;
+      el.textContent = msg;
+      wrap.appendChild(el);
+      setTimeout(() => { el.style.opacity = "0"; setTimeout(() => el.remove(), 250); }, 2200);
+    }
+
+    function toggleFullscreen() {
+      if (!document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => {});
+      else document.exitFullscreen().catch(() => {});
+    }
+
+    document.addEventListener("fullscreenchange", () => {
+      document.getElementById("btn-fullscreen").textContent = document.fullscreenElement ? "✕" : "⛶";
+    });
+
+    function renderGameTabs() {
+      const wrap = document.getElementById("game-tabs");
+      const meta = getGameMeta();
+      document.getElementById("game-pill").textContent = `${meta.icon} ${meta.label.toUpperCase()}`;
+      document.getElementById("room-ns-label").textContent = getNamespacedRoom();
+      document.getElementById("btn-confirm").textContent = `✓ ${meta.quickLabel}`;
+      document.getElementById("btn-special").textContent = `⚡ ${meta.specialLabel}`;
+
+      wrap.innerHTML = GAMES.map((g) => {
+        const active = g.id === activeGame;
+        return `
+          <button type="button" onclick="switchGame('${g.id}')" class="py-2 px-1 rounded-xl text-[10px] font-black border flex flex-col items-center justify-center gap-0.5 transition ${
+            active ? "bg-emerald-400 text-slate-950 border-emerald-300 shadow" : "bg-slate-800 text-slate-300 border-slate-700 hover:bg-slate-700"
+          }">
+            <span class="text-sm leading-none">${g.icon}</span>
+            <span class="truncate max-w-full">${g.label}</span>
+          </button>
+        `;
+      }).join("");
+    }
+
+    function switchGame(gameId) {
+      if (gameId === activeGame) return;
+      activeGame = gameId;
+      gameState = null;
+      connectedPlayersCount = 0;
+      renderGameTabs();
+      renderPad();
+      connectRelay();
+      showToast(`Pad pindah ke ${getGameMeta().label}`, "info");
+    }
+
+    function handleRoomInput(val) {
+      const cleaned = (val || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 10);
+      const inputEl = document.getElementById("room-input");
+      if (inputEl && inputEl.value !== cleaned) inputEl.value = cleaned;
+    }
+
+    function connectToRoom() {
+      const inputEl = document.getElementById("room-input");
+      const targetCode = ((inputEl ? inputEl.value : "") || "").trim().toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 10);
+      if (!targetCode) { showToast("Masukkan kode room terlebih dahulu.", "warn"); return; }
+      roomCode = targetCode;
+      gameState = null;
+      connectedPlayersCount = 0;
+      renderGameTabs();
+      renderPad();
+      connectRelay();
+    }
+
+    function connectRelay() {
+      if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null; }
+      if (ws) { try { ws.onclose = null; ws.close(); } catch (e) {} }
+
+      const targetRoom = getNamespacedRoom();
+      isConnected = false;
+      const dot = document.getElementById("ws-dot");
+      dot.className = "w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse shrink-0";
+
+      const proto = window.location.protocol === "https:" ? "wss:" : "ws:";
+      try {
+        ws = new WebSocket(`${proto}//${window.location.host}`);
+        ws.onopen = () => {
+          isConnected = true;
+          dot.className = "w-2.5 h-2.5 rounded-full bg-emerald-400 shrink-0";
+          ws.send(JSON.stringify({ event: "JOIN_ROOM", roomCode: targetRoom, game: activeGame, role: "pad", slotIndex: selectedSlot }));
+          renderPad();
+          renderPttUi();
+        };
+        ws.onmessage = (ev) => {
+          try {
+            const msg = JSON.parse(ev.data);
+            if (msg.roomCode !== targetRoom) return;
+            if (typeof msg.connectedPlayersCount === "number") connectedPlayersCount = msg.connectedPlayersCount;
+            if (Array.isArray(msg.connectedSlots) && msg.connectedSlots.length > connectedPlayersCount) {
+              connectedPlayersCount = msg.connectedSlots.length;
+            }
+            if (msg.voiceLock !== undefined) voiceLock = msg.voiceLock;
+
+            if (msg.event === "VOICE_LOCKED") {
+              voiceLock = { locked: true, slotIndex: msg.speakerSlot, speakerName: msg.speakerName };
+              renderPttUi();
+              if (isRequestingPtt && msg.speakerSlot === selectedSlot) beginRecordingAfterLock();
+              return;
+            }
+            if (msg.event === "VOICE_UNLOCKED") { voiceLock = null; renderPttUi(); return; }
+            if (msg.event === "VOICE_BUSY") { isRequestingPtt = false; renderPttUi(); if (msg.toast) showToast(msg.toast.message, "warn"); return; }
+            if (msg.event === "VOICE_CLIP") { playIncomingVoiceClip(msg); return; }
+
+            if (msg.event === "PING_DASHBOARD") {
+              if (navigator.vibrate) navigator.vibrate(140);
+              showToast(`🔔 Panggilan dari HP ${(msg.slotIndex ?? 0) + 1}`, "info");
+              return;
+            }
+
+            if (msg.state) gameState = msg.state;
+            renderPad();
+            renderPttUi();
+            if (msg.toast) showToast(msg.toast.message, msg.toast.type || "info");
+          } catch (e) {}
+        };
+        ws.onclose = () => {
+          isConnected = false;
+          voiceLock = null;
+          cleanupMicStream();
+          dot.className = "w-2.5 h-2.5 rounded-full bg-rose-500 shrink-0";
+          renderPad();
+          renderPttUi();
+          reconnectTimer = setTimeout(connectRelay, 2200);
+        };
+      } catch (e) {
+        reconnectTimer = setTimeout(connectRelay, 2500);
+      }
+    }
+
+    function sendAction(type, payload = {}) {
+      if (!ws || ws.readyState !== WebSocket.OPEN) { showToast("Belum terhubung ke server.", "warn"); connectRelay(); return; }
+      if (type !== "START_GAME" && activeGame === "monopoli" && (!gameState || !gameState.started)) {
+        showToast("Tekan MULAI GAME terlebih dahulu.", "warn");
+        return;
+      }
+      ws.send(JSON.stringify({
+        event: "GAME_ACTION",
+        roomCode: getNamespacedRoom(),
+        game: activeGame,
+        action: { type, slotIndex: selectedSlot, ...payload }
+      }));
+    }
+
+    function sendNav(dir) {
+      if (navigator.vibrate) navigator.vibrate(20);
+      sendAction("NAVIGATE", { direction: dir });
+    }
+
+    function sendQuickAction(kind) {
+      if (kind === "CONFIRM") {
+        if (activeGame === "monopoli") sendAction("BUY_TILE");
+        else sendAction("CONFIRM");
+      } else {
+        if (activeGame === "monopoli") {
+          const pos = gameState?.players?.[selectedSlot]?.position;
+          if (typeof pos === "number") sendAction("SELL_ASSET", { tileId: pos });
+        } else {
+          sendAction("SPECIAL");
+        }
+      }
+    }
+
+    function pingDashboard() {
+      if (!ws || ws.readyState !== WebSocket.OPEN) return;
+      ws.send(JSON.stringify({ event: "PING_DASHBOARD", roomCode: getNamespacedRoom(), game: activeGame, slotIndex: selectedSlot }));
+      showToast("Sinyal panggilan dikirim ke room.", "info");
+    }
+
+    function handleStartGame() {
+      const chosenCount = Math.max(2, Math.min(4, Number(document.getElementById("player-count-select").value) || 4));
+      if (!isConnected || !ws || ws.readyState !== WebSocket.OPEN) { showToast("Pad belum terhubung.", "warn"); return; }
+      if (connectedPlayersCount < 2) { showToast("Minimal 2 HP harus terhubung.", "warn"); return; }
+      sendAction("START_GAME", { playerCount: Math.min(connectedPlayersCount, chosenCount) });
+    }
+
+    // --- PTT Functions ---
+    function cleanupMicStream() {
+      if (pttMaxTimer) { clearTimeout(pttMaxTimer); pttMaxTimer = null; }
+      if (pttCountdownInterval) { clearInterval(pttCountdownInterval); pttCountdownInterval = null; }
+      if (micStream) { micStream.getTracks().forEach((t) => t.stop()); micStream = null; }
+      mediaRecorder = null;
+      isRecordingPtt = false;
+      isRequestingPtt = false;
+    }
+
+    function renderPttUi() {
+      const btn = document.getElementById("btn-ptt");
+      const label = document.getElementById("btn-ptt-label");
+      const badge = document.getElementById("ptt-timer-badge");
+      const status = document.getElementById("ptt-status-text");
+      const lockedByOther = Boolean(voiceLock && voiceLock.locked && voiceLock.slotIndex !== selectedSlot);
+
+      if (isRecordingPtt) {
+        const leftSec = Math.max(0, (PTT_MAX_MS - (Date.now() - pttStartTime)) / 1000).toFixed(1);
+        btn.disabled = false;
+        btn.className = "px-4 py-3 rounded-xl font-black text-xs bg-rose-500 text-white animate-pulse shrink-0 flex items-center gap-1.5";
+        label.textContent = "LEPAS KIRIM";
+        badge.textContent = `${leftSec}s`;
+        status.textContent = "Merekam suara...";
+        return;
+      }
+      if (lockedByOther) {
+        btn.disabled = true;
+        btn.className = "px-4 py-3 rounded-xl font-black text-xs bg-slate-800 text-slate-400 border border-slate-700 shrink-0 flex items-center gap-1.5";
+        label.textContent = "MIC MATI";
+        badge.textContent = "TERKUNCI";
+        status.textContent = `${voiceLock.speakerName} sedang berbicara...`;
+        return;
+      }
+      btn.disabled = !isConnected || isRequestingPtt;
+      btn.className = "px-4 py-3 rounded-xl font-black text-xs bg-cyan-400 hover:bg-cyan-300 disabled:opacity-35 text-slate-950 shrink-0 flex items-center gap-1.5";
+      label.textContent = isRequestingPtt ? "MEMINTA..." : "TAHAN MIC";
+      badge.textContent = "MAX 5s";
+      status.textContent = "Tahan tombol mic untuk memanggil giliran.";
+    }
+
+    async function beginRecordingAfterLock() {
+      if (!isRequestingPtt) return;
+      try {
+        micStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+        mediaRecorder = new MediaRecorder(micStream);
+        audioChunks = [];
+        mediaRecorder.ondataavailable = (ev) => { if (ev.data?.size > 0) audioChunks.push(ev.data); };
+        mediaRecorder.onstop = () => {
+          const durationMs = Math.max(250, Math.min(PTT_MAX_MS, Date.now() - pttStartTime));
+          const blob = new Blob(audioChunks, { type: mediaRecorder?.mimeType || "audio/webm" });
+          cleanupMicStream();
+          renderPttUi();
+          if (blob.size < 200 || !ws || ws.readyState !== WebSocket.OPEN) return;
+          const reader = new FileReader();
+          reader.onloadend = () => {
+            const base64 = String(reader.result || "").split(",")[1] || "";
+            if (!base64) return;
+            ws.send(JSON.stringify({
+              event: "VOICE_CLIP",
+              roomCode: getNamespacedRoom(),
+              slotIndex: selectedSlot,
+              speakerName: DEFAULT_SLOTS[selectedSlot]?.name || `HP ${selectedSlot + 1}`,
+              durationMs,
+              mimeType: blob.type || "audio/webm",
+              audioData: base64
+            }));
+          };
+          reader.readAsDataURL(blob);
+        };
+        pttStartTime = Date.now();
+        isRecordingPtt = true;
+        isRequestingPtt = false;
+        mediaRecorder.start();
+        renderPttUi();
+        pttCountdownInterval = setInterval(renderPttUi, 100);
+        pttMaxTimer = setTimeout(() => { if (isRecordingPtt) stopPtt(); }, PTT_MAX_MS);
+      } catch (e) {
+        cleanupMicStream();
+        renderPttUi();
+        showToast("Gagal akses mikrofon.", "danger");
+      }
+    }
+
+    function startPtt(ev) {
+      if (ev) ev.preventDefault();
+      if (!isConnected || !ws || ws.readyState !== WebSocket.OPEN) return;
+      if (voiceLock && voiceLock.locked && voiceLock.slotIndex !== selectedSlot) return;
+      if (isRecordingPtt || isRequestingPtt) return;
+      isRequestingPtt = true;
+      renderPttUi();
+      ws.send(JSON.stringify({
+        event: "VOICE_REQUEST",
+        roomCode: getNamespacedRoom(),
+        slotIndex: selectedSlot,
+        speakerName: DEFAULT_SLOTS[selectedSlot]?.name || `HP ${selectedSlot + 1}`
+      }));
+    }
+
+    function stopPtt() {
+      if (isRequestingPtt && !isRecordingPtt) {
+        isRequestingPtt = false;
+        ws?.send(JSON.stringify({ event: "VOICE_RELEASE", roomCode: getNamespacedRoom(), slotIndex: selectedSlot }));
+        renderPttUi();
+        return;
+      }
+      if (isRecordingPtt && mediaRecorder?.state !== "inactive") {
+        try { mediaRecorder.stop(); } catch (e) { cleanupMicStream(); }
+      }
+    }
+
+    function playIncomingVoiceClip(msg) {
+      if (!msg?.audioData) return;
+      try {
+        if (activeAudioEl) { activeAudioEl.pause(); activeAudioEl = null; }
+        const audio = new Audio(`data:${msg.mimeType || "audio/webm"};base64,${msg.audioData}`);
+        activeAudioEl = audio;
+        audio.play().catch(() => {});
+        showToast(`🎙️ ${msg.speakerName}: pesan suara`, "info");
+      } catch (e) {}
+    }
+
+    // --- Render Pad ---
+    function renderPad() {
+      const inputEl = document.getElementById("room-input");
+      if (inputEl && document.activeElement !== inputEl) inputEl.value = roomCode;
+
+      const isStarted = Boolean(gameState && gameState.started);
+      const playersList = (gameState && Array.isArray(gameState.players) && gameState.players.length > 0)
+        ? gameState.players
+        : DEFAULT_SLOTS.map((c, i) => ({ id: i, name: c.name, colorHex: c.colorHex, money: 1500000, position: 0, bankrupt: false }));
+
+      const player = playersList[selectedSlot] || playersList[0];
+      const isMyTurn = activeGame !== "monopoli" ? isConnected : (isStarted && gameState.currentPlayerIndex === selectedSlot && !player.bankrupt);
+
+      document.getElementById("start-gate-card").classList.toggle("hidden", activeGame === "monopoli" && isStarted);
+      document.getElementById("lobby-count-badge").textContent = `${connectedPlayersCount}/4 HP Terhubung`;
+      document.getElementById("btn-start-game").disabled = !(isConnected && connectedPlayersCount >= 2);
+      document.getElementById("active-turn-indicator").textContent = isStarted ? `Giliran: ${playersList[gameState.currentPlayerIndex]?.name || "-"}` : "Menunggu Mulai";
+
+      document.getElementById("player-info-card").innerHTML = `
+        <div class="min-w-0">
+          <div class="flex items-center gap-2">
+            <span class="w-3.5 h-3.5 rounded-full shrink-0" style="background:${player.colorHex}"></span>
+            <h1 class="text-sm font-black text-white truncate">${player.name}</h1>
+          </div>
+          <p class="text-[11px] text-slate-400 mt-0.5 truncate">${getGameMeta().label} • Room ${getNamespacedRoom()}</p>
+        </div>
+        <div class="text-right shrink-0">
+          <div class="text-sm font-black text-emerald-400">${activeGame === "monopoli" ? formatRupiah(player.money) : "AKTIF"}</div>
+          <span class="inline-block text-[10px] font-bold px-2 py-0.5 rounded-full ${isMyTurn ? "bg-emerald-500/20 text-emerald-300" : "bg-slate-800 text-slate-400"}">
+            ${isMyTurn ? "GILIRAN ANDA" : "STANDBY"}
+          </span>
+        </div>
+      `;
+
+      const slotWrap = document.getElementById("slot-buttons");
+      slotWrap.innerHTML = DEFAULT_SLOTS.map((p, idx) => {
+        const active = idx === selectedSlot;
+        return `<button type="button" onclick="selectedSlot=${idx};connectRelay();" class="py-2 px-2.5 rounded-xl text-xs font-extrabold border flex items-center justify-center gap-1.5 ${active ? "bg-white text-slate-950 border-white" : "bg-slate-800 text-slate-300 border-slate-700"}"><span class="w-2.5 h-2.5 rounded-full" style="background:${p.colorHex}"></span><span>HP ${idx + 1}</span></button>`;
+      }).join("");
+
+      const rollDisabled = !isConnected || (activeGame === "monopoli" && (!isStarted || !isMyTurn || gameState.isRolling || gameState.hasRolledThisTurn));
+      document.getElementById("btn-roll").disabled = rollDisabled;
+      document.getElementById("btn-end-turn").disabled = !isConnected || (activeGame === "monopoli" && (!isStarted || !isMyTurn || gameState.isRolling));
+
+      ["btn-up", "btn-down", "btn-left", "btn-right"].forEach((id) => {
+        document.getElementById(id).disabled = !isConnected;
+      });
+
+      const ctxEl = document.getElementById("context-box");
+      const assetsSec = document.getElementById("monopoli-assets-section");
+      if (activeGame === "monopoli" && isStarted && gameState?.ownership) {
+        assetsSec.classList.remove("hidden");
+        const entries = Object.entries(gameState.ownership).filter(([, v]) => v.ownerId === player.id);
+        document.getElementById("owned-properties-list").innerHTML = entries.length === 0
+          ? `<div class="text-xs text-slate-500 text-center py-3">Belum ada properti.</div>`
+          : entries.map(([tId, prop]) => `
+              <div class="p-2 rounded-xl bg-slate-950 border border-slate-800 flex items-center justify-between gap-2">
+                <span class="text-xs font-bold text-white">Petak #${tId}</span>
+                <div class="flex gap-1.5">
+                  <button type="button" onclick="sendAction('BUILD_HOUSE',{tileId:${Number(tId)}})" class="px-2 py-1 rounded bg-emerald-500 text-slate-950 text-[10px] font-black">+Bangun</button>
+                  <button type="button" onclick="sendAction('SELL_ASSET',{tileId:${Number(tId)}})" class="px-2 py-1 rounded bg-amber-500/20 text-amber-200 border border-amber-500/40 text-[10px] font-black">Jual</button>
+                </div>
+              </div>
+            `).join("");
+        ctxEl.innerHTML = `<div class="text-xs text-slate-300">${gameState.lastCardMessage || "Siap bermain."}</div>`;
+      } else {
+        assetsSec.classList.add("hidden");
+        ctxEl.innerHTML = `<div class="text-xs text-slate-300 leading-relaxed">Gunakan <strong class="text-white">Atas/Bawah/Kiri/Kanan</strong> untuk navigasi, <strong class="text-emerald-300">DADU</strong> di tengah untuk lempar dadu, dan <strong class="text-amber-300">AKHIRI GILIRAN</strong> di bawah.</div>`;
+      }
+    }
+
+    window.addEventListener("DOMContentLoaded", () => {
+      renderGameTabs();
+      renderPad();
+      renderPttUi();
+      if (urlParams.get("autoconnect") === "1") connectRelay();
+    });
+  </script>
+</body>
+</html>
