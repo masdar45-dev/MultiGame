@@ -28,20 +28,22 @@
   <header class="sticky top-0 z-30 bg-slate-900/95 backdrop-blur-md border-b border-amber-900/50 px-3 py-2">
     <div class="w-full max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
       <div class="flex items-center gap-2.5">
-        <a id="btn-back-dashboard" href="/dashboard.html" class="px-3 py-1.5 rounded-xl text-xs font-black bg-slate-800 hover:bg-slate-700 text-amber-300 border border-slate-700 transition">← Dashboard</a>
+        <a id="btn-back-dashboard" href="/dashboard.html?game=gaple" class="px-3 py-1.5 rounded-xl text-xs font-black bg-slate-800 hover:bg-slate-700 text-amber-300 border border-slate-700 transition">← Dashboard</a>
         <div class="flex items-center gap-2">
           <span class="text-lg">🁣</span>
           <h1 class="text-sm sm:text-base font-extrabold text-white">Papan Domino Gaple</h1>
           <span id="relay-badge" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30">Menghubungkan...</span>
+          <span id="pad-count-badge" class="text-[10px] font-mono px-2 py-0.5 rounded-full bg-slate-800 text-cyan-300 border border-cyan-700/40">0/4 HP</span>
         </div>
       </div>
 
       <div class="flex items-center flex-wrap gap-2">
         <div class="flex items-center gap-1.5 bg-slate-800 border border-slate-700 rounded-xl px-2 py-1">
           <span class="text-[10px] text-slate-400">ROOM:</span>
-          <input id="room-code-input" type="text" value="NUSA88" maxlength="10" oninput="handleRoomChange(this.value)" class="w-20 bg-transparent text-xs font-mono font-bold text-amber-300 uppercase focus:outline-none" />
+          <input id="room-code-input" type="text" value="NUSA88" maxlength="10" oninput="handleRoomInput(this.value)" onkeydown="if(event.key==='Enter') connectWs();" class="w-20 bg-transparent text-xs font-mono font-bold text-amber-300 uppercase focus:outline-none" />
+          <button type="button" onclick="connectWs()" class="px-2 py-0.5 rounded-lg text-[10px] font-black bg-amber-400 text-slate-950">Join</button>
         </div>
-        <a id="link-pad-game" href="/pads/gaple.html?room=NUSA88&slot=0&game=gaple&autoconnect=1" target="_blank" class="px-3 py-1.5 rounded-xl text-xs font-black bg-emerald-400 hover:bg-emerald-300 text-slate-950 transition">📱 Buka Pad Gaple</a>
+        <a id="link-pad-game" href="/pads/gaple.html?room=NUSA88&slot=0&game=gaple&autoconnect=1" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-xl text-xs font-black bg-emerald-400 hover:bg-emerald-300 text-slate-950 transition">📱 Buka Pad Gaple</a>
         <button id="btn-fullscreen" type="button" onclick="toggleFullscreen()" class="px-2.5 py-1.5 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-700 text-white border border-slate-700 transition">⛶ Fullscreen</button>
       </div>
     </div>
@@ -80,24 +82,32 @@
     let gameState = null;
     let ws = null;
     let reconnectTimer = null;
+    let connectedSlots = new Set();
 
     function getCore() {
       return window.GapleGame || window.ActiveGame || null;
     }
 
+    function getPadUrl(slot = 0) {
+      return `/pads/gaple.html?room=${encodeURIComponent(roomCode || "NUSA88")}&slot=${slot}&game=gaple&autoconnect=1`;
+    }
+
     function syncNavigationLinks() {
       const backEl = document.getElementById("btn-back-dashboard");
       const padEl = document.getElementById("link-pad-game");
-      if (backEl) backEl.href = `/dashboard.html?room=${encodeURIComponent(roomCode)}&game=gaple`;
-      if (padEl) padEl.href = `/pads/gaple.html?room=${encodeURIComponent(roomCode)}&slot=0&game=gaple&autoconnect=1`;
+      if (backEl) backEl.href = `/dashboard.html?game=gaple`;
+      if (padEl) padEl.href = getPadUrl(0);
 
       const slotsWrap = document.getElementById("pad-slots-links");
       if (slotsWrap) {
         slotsWrap.innerHTML = [0, 1, 2, 3].map((i) => {
-          const href = `/pads/gaple.html?room=${encodeURIComponent(roomCode)}&slot=${i}&game=gaple&autoconnect=1`;
-          return `<a href="${href}" target="_blank" class="px-2.5 py-2 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-700 border border-slate-700 text-center text-emerald-300 transition">HP ${i + 1} ↗</a>`;
+          const online = connectedSlots.has(i);
+          return `<a href="${getPadUrl(i)}" target="_blank" rel="noopener noreferrer" class="px-2.5 py-2 rounded-xl text-xs font-bold border text-center transition ${online ? "bg-emerald-950/60 border-emerald-400/60 text-emerald-200" : "bg-slate-800 hover:bg-slate-700 border-slate-700 text-emerald-300"}">HP ${i + 1} ${online ? "●" : "↗"}</a>`;
         }).join("");
       }
+
+      const countBadge = document.getElementById("pad-count-badge");
+      if (countBadge) countBadge.textContent = `${connectedSlots.size}/4 HP`;
     }
 
     function showToast(msg, type = "info") {
@@ -163,9 +173,14 @@
 
     function connectWs() {
       if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null; }
-      if (ws) { try { ws.onclose = null; ws.close(); } catch (e) {} }
+      if (ws) { try { ws.onclose = null; ws.onerror = null; ws.close(); } catch (e) {} }
 
       const badge = document.getElementById("relay-badge");
+      if (badge) {
+        badge.textContent = "Menghubungkan...";
+        badge.className = "text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30";
+      }
+
       const proto = window.location.protocol === "https:" ? "wss:" : "ws:";
       ws = new WebSocket(`${proto}//${window.location.host}`);
 
@@ -180,13 +195,27 @@
       ws.onmessage = (ev) => {
         try {
           const msg = JSON.parse(ev.data);
-          if (msg.roomCode !== roomCode) return;
+          if (msg.roomCode && msg.roomCode !== roomCode) return;
+          if (Array.isArray(msg.connectedSlots)) {
+            connectedSlots = new Set(msg.connectedSlots.map(Number));
+            syncNavigationLinks();
+          } else if (msg.event === "JOIN_ROOM" && msg.role === "pad" && typeof msg.slotIndex === "number") {
+            connectedSlots.add(Number(msg.slotIndex));
+            syncNavigationLinks();
+          }
           if (msg.state && (!msg.state.gameId || msg.state.gameId === "gaple")) {
             gameState = msg.state;
             renderBoard();
           }
           if (msg.toast) showToast(msg.toast.message, msg.toast.type || "info");
         } catch (e) {}
+      };
+
+      ws.onerror = () => {
+        if (badge) {
+          badge.textContent = "Gagal WS";
+          badge.className = "text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-500/15 text-rose-300 border border-rose-500/30";
+        }
       };
 
       ws.onclose = () => {
@@ -198,11 +227,11 @@
       };
     }
 
-    function handleRoomChange(val) {
+    function handleRoomInput(val) {
       roomCode = (val || "NUSA88").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 10) || "NUSA88";
       document.getElementById("room-code-input").value = roomCode;
+      connectedSlots.clear();
       syncNavigationLinks();
-      connectWs();
     }
 
     window.addEventListener("DOMContentLoaded", () => {
