@@ -443,11 +443,11 @@
     function handleStartGame() {
       const count = Math.max(2, Math.min(4, Number(document.getElementById("player-count-select").value) || 4));
       if (!isConnected || !ws || ws.readyState !== WebSocket.OPEN) { showToast("Hubungkan Pad dulu.", "warn"); return; }
-      if (connectedPlayersCount < 2) { showToast("Minimal 2 pemain terhubung.", "warn"); return; }
+      const effectiveCount = Math.max(connectedPlayersCount, 2);
       ws.send(JSON.stringify({
         event: "GAME_ACTION",
         roomCode,
-        action: { type: "START_GAME", slotIndex: selectedSlot, playerCount: Math.min(connectedPlayersCount, count) }
+        action: { type: "START_GAME", slotIndex: selectedSlot, playerCount: Math.min(effectiveCount, count) }
       }));
     }
 
@@ -516,9 +516,9 @@
 
       const isStarted = Boolean(gameState && gameState.started);
       document.getElementById("start-gate-card").classList.toggle("hidden", isStarted);
-      document.getElementById("lobby-count-badge").textContent = `${connectedPlayersCount}/4 HP Terhubung`;
-      document.getElementById("btn-start-game").disabled = !(isConnected && connectedPlayersCount >= 2);
-
+      const displayCount = Math.max(connectedPlayersCount, isConnected ? 1 : 0);
+      document.getElementById("lobby-count-badge").textContent = `${displayCount}/4 HP Terhubung`;
+      document.getElementById("btn-start-game").disabled = !isConnected;
       const playersList = (gameState && Array.isArray(gameState.players) && gameState.players.length > 0)
         ? gameState.players
         : DEFAULT_SLOTS.map((c, idx) => ({ id: idx, name: c.name, colorHex: c.colorHex, money: 1500000, position: 0, bankrupt: false }));
