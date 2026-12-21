@@ -6,7 +6,7 @@
   <title>Pad HP — Ludo Nusantara</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>a
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
   <script>
     tailwind.config = {
@@ -190,6 +190,10 @@
     let pttCountdownInterval = null;
     let activeAudioEl = null;
     let lastAnnouncedWinnerKey = "";
+    let rollAnimTimer = null;
+    let rollCycleInterval = null;
+    let localRollingDice = false;
+    let localCyclePip = 1;
 
     function loadLudoCoreScript() {
       return new Promise((resolve) => {
@@ -451,7 +455,37 @@
 
     function sendAction(type, payload = {}) {
       if (!ws || ws.readyState !== WebSocket.OPEN) { showToast("Belum terhubung.", "warn"); return; }
+      if (type === "ROLL_DICE") {
+        triggerLocalRollAnimation();
+      }
       ws.send(JSON.stringify({ event: "GAME_ACTION", roomCode, action: { type, slotIndex: selectedSlot, ...payload } }));
+    }
+
+    function triggerLocalRollAnimation() {
+      if (rollAnimTimer) clearTimeout(rollAnimTimer);
+      if (rollCycleInterval) clearInterval(rollCycleInterval);
+      localRollingDice = true;
+      localCyclePip = Math.floor(Math.random() * 6) + 1;
+      renderPad();
+
+      rollCycleInterval = setInterval(() => {
+        localCyclePip = (localCyclePip % 6) + 1;
+        const pipEl = document.getElementById("dice-face-pip");
+        const badgeEl = document.getElementById("dice-badge");
+        const pips = ["", "⚀", "⚁", "⚂", "⚃", "⚄", "⚅"];
+        if (pipEl) pipEl.textContent = pips[localCyclePip];
+        if (badgeEl) badgeEl.textContent = `KOCOK ${localCyclePip}`;
+      }, 90);
+
+      rollAnimTimer = setTimeout(() => {
+        clearInterval(rollCycleInterval);
+        rollCycleInterval = null;
+        localRollingDice = false;
+        if (gameState && gameState.isRolling) {
+          gameState.isRolling = false;
+        }
+        renderPad();
+      }, 650);
     }
 
     function renderSlotButtons(playersList, isStarted) {
@@ -524,27 +558,37 @@
       renderSlotButtons(playersList, isStarted);
 
       const diceVal = (gameState && gameState.diceValue) || (gameState && gameState.dice && gameState.dice[0]) || 1;
-      const hasRolled = Boolean(isStarted && gameState && gameState.hasRolledThisTurn && gameState.diceValue);
-      document.getElementById("dice-badge").textContent = hasRolled ? `DADU ${diceVal}` : "LEMPAR";
+      const isRolling = Boolean(localRollingDice || (gameState && gameState.isRolling));
+      const hasRolled = Boolean(isStarted && gameState && gameState.hasRolledThisTurn && gameState.diceValue && !isRolling);
+      document.getElementById("dice-badge").textContent = isRolling ? "MENGOCOK..." : hasRolled ? `DADU ${diceVal}` : "LEMPAR";
 
       const dicePipEl = document.getElementById("dice-face-pip");
+      const diceBoxEl = document.getElementById("dice-face-box");
       const diceStatusEl = document.getElementById("dice-status-text");
       const diceStreakEl = document.getElementById("dice-streak-text");
       const dicePillEl = document.getElementById("dice-pill-badge");
       if (dicePipEl && diceStatusEl && diceStreakEl && dicePillEl) {
         const pipIcons = ["", "⚀", "⚁", "⚂", "⚃", "⚄", "⚅"];
         const streak = Number(gameState?.consecutiveSixes || 0);
-        dicePipEl.textContent = hasRolled ? `${pipIcons[diceVal] || diceVal}` : "🎲";
+        if (diceBoxEl) {
+          diceBoxEl.classList.toggle("animate-bounce", isRolling);
+          diceBoxEl.classList.toggle("rotate-12", isRolling);
+        }
+        dicePipEl.textContent = isRolling ? pipIcons[localCyclePip] : hasRolled ? `${pipIcons[diceVal] || diceVal}` : "🎲";
         diceStatusEl.textContent = !isStarted
           ? "Menunggu game dimulai"
+          : isRolling
+          ? "Mengocok dadu..."
           : hasRolled
           ? `Hasil dadu: ${diceVal} ${diceVal === 6 ? "(Bisa keluar kandang / bonus!)" : ""}`
           : `Giliran ${cur ? cur.name : "-"} melempar dadu`;
         diceStreakEl.textContent = `Angka 6 beruntun: ${streak}/3`;
-        dicePillEl.textContent = !isStarted ? "STANDBY" : hasRolled ? `NILAI ${diceVal}` : "SIAP LEMPAR";
+        dicePillEl.textContent = !isStarted ? "STANDBY" : isRolling ? "MENGOCOK" : hasRolled ? `NILAI ${diceVal}` : "SIAP LEMPAR";
         dicePillEl.className = `px-2.5 py-1 rounded-full text-[10px] font-black border shrink-0 ${
           !isStarted
             ? "bg-slate-800 text-slate-300 border-slate-700"
+            : isRolling
+            ? "bg-cyan-500/20 text-cyan-200 border-cyan-400/50 animate-pulse"
             : hasRolled
             ? "bg-emerald-500/20 text-emerald-300 border-emerald-400/50"
             : "bg-amber-500/20 text-amber-300 border-amber-400/50"
@@ -553,18 +597,8 @@
 
       const me = playersList[selectedSlot] || playersList[0];
       const isMyTurn = isStarted && gameState.currentPlayerIndex === selectedSlot && !gameState.roundOver;
-      document.getElementById("btn-roll").disabled = !isMyTurn || Boolean(gameState && gameState.hasRolledThisTurn);
-      document.getElementById("btn-end-turn").disabled = !isMyTurn;
-      document.getElementById("btn-new-round").disabled = !isStarted;
-
-      document.getElementById("ludo-message-box").textContent = (gameState && gameState.lastCardMessage) || "Hubungkan ke room lalu tekan MULAI GAME.";
-      renderWinnerBanner(playersList, round);
-
-      const tokens = (me && Array.isArray(me.tokens)) ? me.tokens : [0, 1, 2, 3].map((id) => ({ id, progress: -1 }));
-      const finishCount = tokens.filter((t) => t.progress >= (Core?.FINISH_PROGRESS || 56)).length;
-      document.getElementById("finish-count-badge").textContent = `${finishCount}/4 Finish`;
-
-      const grid = document.getElementById("tokens-grid");
+      document.getElementById("btn-roll").disabled = !isMyTurn || isRolling || Boolean(gameState && gameState.hasRolledThisTurn);
+      document.getElementById("btn-end-turn").disabled = !isMyTurn || isRolling;
       grid.innerHTML = "";
       tokens.forEach((tok) => {
         const isFinish = tok.progress >= (Core?.FINISH_PROGRESS || 56);
