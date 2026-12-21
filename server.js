@@ -680,6 +680,60 @@ wss.on("connection", (ws) => {
           };
         }
 
+        // Fallback aman jika ROLL_DICE tidak ter-handle oleh core di sandbox
+        if (!changed && payload.action.type === "ROLL_DICE") {
+          if (!room.lastState || typeof room.lastState !== "object") {
+            room.lastState = createLobbyState(code, room.gameId);
+          }
+          if (!room.lastState.started) {
+            room.lastState.started = true;
+          }
+          const players = Array.isArray(room.lastState.players) ? room.lastState.players : [];
+          const curIdx = Number(room.lastState.currentPlayerIndex) || 0;
+          const curPlayer = players[curIdx] || players[0];
+          const slotIdx = Number(payload.action.slotIndex);
+
+          if (curPlayer && !Number.isNaN(slotIdx) && slotIdx !== curPlayer.id) {
+            actionToast = {
+              message: `Sekarang giliran ${curPlayer.name}.`,
+              type: "warn"
+            };
+          } else if (curPlayer) {
+            const d1 = Math.floor(Math.random() * 6) + 1;
+            const d2 = room.gameId === "ludo" ? 1 : Math.floor(Math.random() * 6) + 1;
+            const totalSteps = room.gameId === "ludo" ? d1 : d1 + d2;
+
+            room.lastState.dice = [d1, d2];
+            room.lastState.diceValue = d1;
+            room.lastState.isRolling = false;
+            room.lastState.hasRolledThisTurn = true;
+
+            if (room.gameId === "monopoli") {
+              const prevPos = Number(curPlayer.position) || 0;
+              const nextPos = (prevPos + totalSteps) % 40;
+              if (prevPos + totalSteps >= 40) {
+                curPlayer.lapsCompleted = (curPlayer.lapsCompleted || 0) + 1;
+                curPlayer.money = (curPlayer.money || 0) + 200000;
+              }
+              curPlayer.position = nextPos;
+              room.lastState.lastCardMessage = `${curPlayer.name} melempar dadu ${d1} + ${d2} (${totalSteps}) ke petak #${nextPos}.`;
+            } else {
+              room.lastState.lastCardMessage = `${curPlayer.name} melempar dadu ${totalSteps}.`;
+            }
+
+            room.lastState.logs = room.lastState.logs || [];
+            room.lastState.logs.unshift({
+              time: new Date().toTimeString().slice(0, 5),
+              text: room.lastState.lastCardMessage
+            });
+            changed = true;
+            actionToast = {
+              message: room.gameId === "ludo" ? `Dadu ${d1}` : `Dadu ${d1} + ${d2}`,
+              type: "info"
+            };
+          }
+        }
+
         if (changed) {
           room.lastState.gameId = room.gameId;
           broadcastToRoom(
