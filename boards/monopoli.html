@@ -74,7 +74,7 @@
           <span class="text-[10px] text-slate-400">ROOM:</span>
           <input id="room-code-input" type="text" value="NUSA88" maxlength="10" oninput="handleRoomChange(this.value)" class="w-20 bg-transparent text-xs font-mono font-bold text-amber-300 uppercase focus:outline-none" />
         </div>
-        <a id="link-pad-game" href="/pad.html?room=NUSA88&slot=0&game=monopoli&autoconnect=1" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-xl text-xs font-black bg-emerald-400 hover:bg-emerald-300 text-slate-950 transition">📱 Buka Pad Monopoli</a>
+        <a id="link-pad-game" href="/pad.html?room=NUSA88&slot=0&game=monopoli&autoconnect=1" target="_blank" rel="noopener noreferrer" onclick="openPadMonopoli(event, 0)" class="px-3 py-1.5 rounded-xl text-xs font-black bg-emerald-400 hover:bg-emerald-300 text-slate-950 transition">📱 Buka Pad Monopoli</a>
         <button id="btn-fullscreen" type="button" onclick="toggleFullscreen()" class="px-2.5 py-1.5 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-700 text-white border border-slate-700 transition">⛶ Fullscreen</button>
       </div>
     </div>
@@ -101,21 +101,21 @@
 
       <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-3 flex-1">
         <div class="text-[11px] font-black uppercase tracking-wider text-cyan-300 mb-2">Log Permainan</div>
-        <div id="logs-panel" class="space-y-1.5 max-h-72 overflow-y-auto text-[11px] text-slate-300"></div>
-      </div>
-    </aside>
-  </main>
+    function getPadUrl(slot = 0) {
+      const safeRoom = encodeURIComponent(roomCode || "NUSA88");
+      const basePath = window.location.pathname.includes("/boards/") ? "../pad.html" : "/pad.html";
+      const originPrefix = window.location.origin && window.location.origin !== "null" ? window.location.origin : "";
+      const urlPath = originPrefix ? `/pad.html` : basePath;
+      return `${originPrefix}${urlPath}?room=${safeRoom}&slot=${slot}&game=monopoli&autoconnect=1`;
+    }
 
-  <script src="/game/monopoli.js"></script>
-  <script>
-    const urlParams = new URLSearchParams(window.location.search);
-    let roomCode = (urlParams.get("room") || "NUSA88").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 10) || "NUSA88";
-    let gameState = null;
-    let ws = null;
-    let reconnectTimer = null;
-
-    function getCore() {
-      return window.MonopolyGame || window.ActiveGame || null;
+    function openPadMonopoli(ev, slot = 0) {
+      const targetUrl = getPadUrl(slot);
+      if (ev) ev.preventDefault();
+      const win = window.open(targetUrl, "_blank", "noopener,noreferrer");
+      if (!win) {
+        window.location.href = targetUrl;
+      }
     }
 
     function syncNavigationLinks() {
@@ -124,7 +124,7 @@
       const padEl = document.getElementById("link-pad-game");
       if (backEl) backEl.href = `/dashboard.html?room=${safeRoom}&game=monopoli`;
       if (padEl) {
-        padEl.href = `/pad.html?room=${safeRoom}&slot=0&game=monopoli&autoconnect=1`;
+        padEl.href = getPadUrl(0);
         padEl.setAttribute("target", "_blank");
         padEl.setAttribute("rel", "noopener noreferrer");
       }
@@ -132,8 +132,8 @@
       const slotsWrap = document.getElementById("pad-slots-links");
       if (slotsWrap) {
         slotsWrap.innerHTML = [0, 1, 2, 3].map((i) => {
-          const href = `/pad.html?room=${safeRoom}&slot=${i}&game=monopoli&autoconnect=1`;
-          return `<a href="${href}" target="_blank" rel="noopener noreferrer" class="px-2.5 py-2 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-700 border border-slate-700 text-center text-emerald-300 transition">HP ${i + 1} ↗</a>`;
+          const href = getPadUrl(i);
+          return `<a href="${href}" target="_blank" rel="noopener noreferrer" onclick="openPadMonopoli(event, ${i})" class="px-2.5 py-2 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-700 border border-slate-700 text-center text-emerald-300 transition">HP ${i + 1} ↗</a>`;
         }).join("");
       }
     }
