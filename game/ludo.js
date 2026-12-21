@@ -450,23 +450,20 @@
     const dicePips = ["", "⚀", "⚁", "⚂", "⚃", "⚄", "⚅"];
     const isRolling = Boolean(state && state.isRolling);
     const diceVal = Number((state && (state.diceValue || (state.dice && state.dice[0]))) || 0);
-    const rollPip = dicePips[Math.floor(Math.random() * 6) + 1];
-    const diceIcon = isRolling ? rollPip : (dicePips[diceVal] || "🎲");
     const streak = Number((state && state.consecutiveSixes) || 0);
     const curPlayer = players[state ? state.currentPlayerIndex : 0];
-    const diceStatusText = state && state.started
+    const diceBadgeText = state && state.started
       ? (isRolling
-          ? "Mengocok..."
-          : state.hasRolledThisTurn && diceVal > 0
-          ? `Dadu ${diceVal}`
-          : (curPlayer ? curPlayer.name : "-"))
+          ? "🎲 Mengocok..."
+          : diceVal > 0
+          ? `${dicePips[diceVal] || "🎲"} Dadu ${diceVal}${streak > 0 ? ` • 6x${streak}` : ""}`
+          : `Giliran: ${curPlayer ? curPlayer.name : "-"}`)
       : "Standby";
 
-    const centerDiceBox = `
-      <div class="pointer-events-none col-start-7 col-end-10 row-start-7 row-end-10 z-20 flex flex-col items-center justify-center bg-slate-950/95 border-2 border-amber-400 rounded-xl text-white shadow-xl p-1 ${isRolling ? "animate-pulse" : ""}">
-        <span class="text-xl sm:text-2xl leading-none ${isRolling ? "animate-bounce" : ""}">${diceIcon}</span>
-        <span class="text-[9px] font-black text-amber-300 uppercase leading-tight mt-0.5">${isRolling ? "ACAK..." : diceVal > 0 ? `NILAI ${diceVal}` : "HOME"}</span>
-        <span class="text-[7px] text-slate-300 truncate max-w-full leading-tight">${diceStatusText}${streak > 0 ? ` • 6x${streak}` : ""}</span>
+    const boardHeaderStrip = `
+      <div class="pointer-events-none col-span-15 row-start-1 z-20 flex items-center justify-between px-2 py-0.5 bg-slate-950/85 border-b border-amber-400/60 text-[9px] font-black text-amber-300">
+        <span>LUDO 15×15</span>
+        <span>${diceBadgeText}</span>
       </div>
     `;
 
