@@ -456,24 +456,22 @@
     const curPlayer = players[state ? state.currentPlayerIndex : 0];
     const diceStatusText = state && state.started
       ? (isRolling
-          ? `${curPlayer ? curPlayer.name : "Pemain"}: Mengocok...`
+          ? "Mengocok..."
           : state.hasRolledThisTurn && diceVal > 0
-          ? `${curPlayer ? curPlayer.name : "Pemain"}: Dadu ${diceVal}`
-          : `Giliran ${curPlayer ? curPlayer.name : "-"}`)
+          ? `Dadu ${diceVal}`
+          : (curPlayer ? curPlayer.name : "-"))
       : "Standby";
 
-    const diceOverlayHtml = `
-      <div class="pointer-events-none absolute top-2 left-1/2 -translate-x-1/2 z-20 flex items-center gap-2 px-3 py-1.5 rounded-2xl bg-slate-950/90 border-2 border-amber-400 text-white shadow-xl ${isRolling ? "animate-bounce" : ""}">
-        <span class="text-xl leading-none ${isRolling ? "animate-spin" : ""}">${diceIcon}</span>
-        <div class="leading-tight text-left">
-          <div class="text-[10px] font-black text-amber-300 uppercase">${isRolling ? "MENGOCOK..." : diceVal > 0 ? `DADU ${diceVal}` : "DADU"}</div>
-          <div class="text-[9px] font-semibold text-slate-200 whitespace-nowrap">${diceStatusText}${streak > 0 ? ` • 6x${streak}` : ""}</div>
-        </div>
+    const centerDiceBox = `
+      <div class="pointer-events-none col-start-7 col-end-10 row-start-7 row-end-10 z-20 flex flex-col items-center justify-center bg-slate-950/95 border-2 border-amber-400 rounded-xl text-white shadow-xl p-1 ${isRolling ? "animate-pulse" : ""}">
+        <span class="text-xl sm:text-2xl leading-none ${isRolling ? "animate-bounce" : ""}">${diceIcon}</span>
+        <span class="text-[9px] font-black text-amber-300 uppercase leading-tight mt-0.5">${isRolling ? "ACAK..." : diceVal > 0 ? `NILAI ${diceVal}` : "HOME"}</span>
+        <span class="text-[7px] text-slate-300 truncate max-w-full leading-tight">${diceStatusText}${streak > 0 ? ` • 6x${streak}` : ""}</span>
       </div>
     `;
 
     gridEl.style.position = "relative";
-    gridEl.innerHTML = `${diceOverlayHtml}${cellsHtml.join("")}<div class="board-center hidden"></div>`;
+    gridEl.innerHTML = `${cellsHtml.join("")}${centerDiceBox}<div class="board-center hidden"></div>`;
   }
 
   const LudoGame = {
