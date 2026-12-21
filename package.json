@@ -1,7 +1,7 @@
 {
-"name": "nusantara-arcade-railway",
-"version": "1.1.0",
-"description": "Nusantara Arcade Hub (Monopoli + Multi-Game) Dashboard & Universal Mobile Pad with WebSocket Relay on Railway",
+"name": "multigame-railway",
+"version": "2.0.0",
+"description": "MultiGame Dashboard, Auto-Detected Pads & Cores with WebSocket Relay on Railway",
 "main": "server.js",
 "scripts": {
 "start": "node server.js"
