@@ -1,5 +1,5 @@
 // ============================================================================
-// Nusantara Arcade Hub — Railway WebSocket Relay & Static File Server
+// MultiGame Railway WebSocket Relay, Auto-Discovery & Static Server
 // ============================================================================
 
 const http = require("http");
@@ -7,9 +7,12 @@ const fs = require("fs");
 const path = require("path");
 const { WebSocketServer } = require("ws");
 
-const PORT = Number(process.env.PORT) || 8080;
+const PORT = process.env.PORT || 8080;
 const VOICE_MAX_DURATION_MS = 5000;
 const VOICE_LOCK_SAFETY_MS = 8500;
+
+const GAME_DIR = path.join(__dirname, "game");
+const PADS_DIR = path.join(__dirname, "pads");
 
 const MIME_TYPES = {
   ".html": "text/html; charset=utf-8",
@@ -17,21 +20,112 @@ const MIME_TYPES = {
   ".css": "text/css; charset=utf-8",
   ".json": "application/json; charset=utf-8",
   ".png": "image/png",
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+  ".webp": "image/webp",
   ".svg": "image/svg+xml",
   ".ico": "image/x-icon"
 };
 
 const rooms = new Map();
 
-function normalizeRoomCode(rawCode) {
-  const cleaned = String(rawCode || "NUSA88")
-    .toUpperCase()
-    .replace(/[^A-Z0-9:_-]/g, "")
-    .slice(0, 32);
-  return cleaned || "NUSA88";
+function sanitizeGameId(raw) {
+  return String(raw || "")
+    .toLowerCase()
+    .replace(/[^a-z0-9-_]/g, "")
+    .slice(0, 40);
 }
 
-function createLobbyState(roomCode) {
+function formatGameTitle(gameId) {
+  return gameId
+    .split(/[-_]+/)
+    .filter(Boolean)
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+    .join(" ");
+}
+
+function safeReadDir(dirPath) {
+  try {
+    if (!fs.existsSync(dirPath)) return [];
+    return fs.readdirSync(dirPath, { withFileTypes: true });
+  } catch (err) {
+    console.error(`Gagal membaca direktori ${dirPath}:`, err.message);
+    return [];
+  }
+}
+
+/**
+ * Memindai folder game/*.js dan pads/*.html secara otomatis.
+ * Setiap game baru yang ditambahkan cukup mengikuti pasangan ID:
+ * - game/<id>.js
+ * - pads/<id>.html (opsional; jika belum ada akan fallback ke /pad.html)
+ */
+function discoverGames() {
+  const gameEntries = safeReadDir(GAME_DIR);
+  const padEntries = safeReadDir(PADS_DIR);
+
+  const padMap = new Map();
+  for (const entry of padEntries) {
+    if (!entry.isFile() || !entry.name.endsWith(".html")) continue;
+    const id = sanitizeGameId(entry.name.slice(0, -5));
+    if (id) {
+      padMap.set(id, `/pads/${entry.name}`);
+    }
+  }
+
+  const fallbackPadExists = fs.existsSync(path.join(__dirname, "pad.html"));
+  const defaultPadUrl = fallbackPadExists ? "/pad.html" : null;
+
+  const games = [];
+  for (const entry of gameEntries) {
+    if (!entry.isFile() || !entry.name.endsWith(".js")) continue;
+    const id = sanitizeGameId(entry.name.slice(0, -3));
+    if (!id) continue;
+
+    const coreUrl = `/game/${entry.name}`;
+    const hasDedicatedPad = padMap.has(id);
+    const padUrl = hasDedicatedPad ? padMap.get(id) : defaultPadUrl;
+
+    games.push({
+      id,
+      name: formatGameTitle(id),
+      coreUrl,
+      padUrl,
+      hasDedicatedPad
+    });
+  }
+
+  games.sort((a, b) => a.name.localeCompare(b.name, "id"));
+  return games;
+}
+
+function resolveGameAssets(requestedGameId) {
+  const games = discoverGames();
+  const cleanId = sanitizeGameId(requestedGameId);
+
+  let selected = games.find((g) => g.id === cleanId) || null;
+  if (!selected && games.length > 0) {
+    selected = games[0];
+  }
+
+  if (!selected) {
+    return {
+      gameId: cleanId || "default",
+      name: formatGameTitle(cleanId || "default") || "Default",
+      coreUrl: null,
+      padUrl: fs.existsSync(path.join(__dirname, "pad.html")) ? "/pad.html" : null,
+      hasDedicatedPad: false,
+      availableGames: []
+    };
+  }
+
+  return {
+    ...selected,
+    availableGames: games
+  };
+}
+
+function createLobbyState(roomCode, gameId = "monopoli") {
   const colors = [
     { name: "HP 1 (Merah)", badge: "HP 1", colorHex: "#f43f5e" },
     { name: "HP 2 (Biru)", badge: "HP 2", colorHex: "#0ea5e9" },
@@ -55,49 +149,73 @@ function createLobbyState(roomCode) {
 
   return {
     roomCode,
+    gameId,
     started: false,
     turnNumber: 1,
     currentPlayerIndex: 0,
     dice: [1, 1],
     isRolling: false,
+    isMoving: false,
     hasRolledThisTurn: false,
-    lastCardMessage: `Room ${roomCode} aktif. Hubungkan Pad HP lalu tekan MULAI GAME.`,
+    lastCardMessage: `Room ${roomCode} aktif (${gameId}). Hubungkan Pad HP lalu tekan MULAI GAME.`,
     ownership: {},
     players,
     logs: [
       {
         time: new Date().toTimeString().slice(0, 5),
-        text: `Room ${roomCode} dibuat. Menunggu Pad terhubung & Mulai Game.`
+        text: `Room ${roomCode} siap untuk game "${gameId}".`
       }
     ]
   };
 }
 
-function getOrCreateRoom(roomCode) {
-  const code = normalizeRoomCode(roomCode);
+function getOrCreateRoom(roomCode, requestedGameId = null) {
+  const code =
+    String(roomCode || "NUSA88")
+      .toUpperCase()
+      .replace(/[^A-Z0-9]/g, "")
+      .slice(0, 10) || "NUSA88";
+
+  const assets = resolveGameAssets(requestedGameId);
+
   if (!rooms.has(code)) {
     rooms.set(code, {
       clients: new Set(),
       connectedSlots: new Set(),
       dashboardCount: 0,
-      lastState: createLobbyState(code),
+      gameId: assets.gameId,
+      lastState: createLobbyState(code, assets.gameId),
       voiceLock: null
     });
   }
-  return { code, room: rooms.get(code) };
+
+  const room = rooms.get(code);
+  if (requestedGameId) {
+    const nextAssets = resolveGameAssets(requestedGameId);
+    if (nextAssets.gameId !== room.gameId) {
+      room.gameId = nextAssets.gameId;
+      room.lastState = createLobbyState(code, nextAssets.gameId);
+    }
+  }
+
+  return { code, room };
 }
 
 function recomputeConnectedSlots(room) {
   const slots = new Set();
   let dashCount = 0;
+
   for (const client of room.clients) {
     if (client.readyState === 1 && client.meta) {
-      if (client.meta.role === "dashboard") dashCount += 1;
+      if (client.meta.role === "dashboard") {
+        dashCount += 1;
+      }
       if (client.meta.role === "pad" && typeof client.meta.slotIndex === "number") {
         slots.add(client.meta.slotIndex);
       }
     }
   }
+
   room.connectedSlots = slots;
   room.dashboardCount = dashCount;
   return slots.size;
@@ -106,9 +224,11 @@ function recomputeConnectedSlots(room) {
 function broadcastToRoom(roomCode, dataObj, excludeSocket = null) {
   const entry = rooms.get(roomCode);
   if (!entry) return;
+
   const count = recomputeConnectedSlots(entry);
   const connectedSlots = Array.from(entry.connectedSlots).sort((a, b) => a - b);
   const dashCount = entry.dashboardCount || 0;
+  const assets = resolveGameAssets(entry.gameId);
 
   for (const client of entry.clients) {
     if (client !== excludeSocket && client.readyState === 1) {
@@ -116,6 +236,8 @@ function broadcastToRoom(roomCode, dataObj, excludeSocket = null) {
         client.send(
           JSON.stringify({
             ...dataObj,
+            gameId: entry.gameId,
+            assets,
             connectedPlayersCount: count,
             connectedSlots,
             dashboardCount: dashCount,
@@ -132,7 +254,9 @@ function broadcastToRoom(roomCode, dataObj, excludeSocket = null) {
 function clearVoiceLock(roomCode, reason = "released") {
   const entry = rooms.get(roomCode);
   if (!entry || !entry.voiceLock) return;
-  if (entry.voiceLock.timer) clearTimeout(entry.voiceLock.timer);
+  if (entry.voiceLock.timer) {
+    clearTimeout(entry.voiceLock.timer);
+  }
   const prev = entry.voiceLock;
   entry.voiceLock = null;
   broadcastToRoom(roomCode, {
@@ -153,30 +277,75 @@ function releaseVoiceLockIfOwner(roomCode, ws, reason = "disconnect") {
   }
 }
 
-const server = http.createServer((req, res) => {
-  const reqUrl = new URL(req.url || "/", `http://${req.headers.host || "localhost"}`);
-  let pathname = reqUrl.pathname;
-
-  if (pathname === "/" || pathname === "/dashboard") {
-    pathname = "/dashboard.html";
-  } else if (pathname === "/pad") {
-    pathname = "/pad.html";
-  }
-
-  const safePath = path.normalize(pathname).replace(/^(\.\.[\/\\])+/, "");
-  const filePath = path.join(__dirname, safePath);
-
-  fs.stat(filePath, (statErr, stats) => {
-    if (!statErr && stats.isFile()) {
-      const ext = path.extname(filePath).toLowerCase();
-      const contentType = MIME_TYPES[ext] || "application/octet-stream";
-      res.writeHead(200, { "Content-Type": contentType });
-      fs.createReadStream(filePath).pipe(res);
-    } else {
-      res.writeHead(404, { "Content-Type": "application/json; charset=utf-8" });
-      res.end(JSON.stringify({ status: "ok", message: "Gunakan /dashboard.html atau /pad.html" }));
-    }
+function sendJson(res, statusCode, body) {
+  res.writeHead(statusCode, {
+    "Content-Type": "application/json; charset=utf-8",
+    "Cache-Control": "no-store"
   });
+  res.end(JSON.stringify(body));
+}
+
+const server = http.createServer((req, res) => {
+  try {
+    const reqUrl = new URL(req.url, `http://${req.headers.host || "localhost"}`);
+    let pathname = reqUrl.pathname;
+
+    // Endpoint auto-discovery daftar game & resolusi core/pad
+    if (pathname === "/api/games") {
+      const games = discoverGames();
+      return sendJson(res, 200, {
+        status: "ok",
+        defaultGameId: games[0] ? games[0].id : null,
+        games
+      });
+    }
+
+    if (pathname === "/api/game-assets") {
+      const requestedGame = reqUrl.searchParams.get("game") || "";
+      const assets = resolveGameAssets(requestedGame);
+      return sendJson(res, 200, {
+        status: "ok",
+        ...assets
+      });
+    }
+
+    if (pathname === "/") {
+      pathname = "/dashboard.html";
+    } else if (pathname === "/dashboard") {
+      pathname = "/dashboard.html";
+    } else if (pathname === "/pad") {
+      const requestedGame = reqUrl.searchParams.get("game") || "";
+      const assets = resolveGameAssets(requestedGame);
+      pathname = assets.padUrl || "/pad.html";
+    }
+
+    const safePath = path.normalize(pathname).replace(/^(\.\.[\/\\])+/, "");
+    const filePath = path.join(__dirname, safePath);
+
+    // Cegah akses di luar direktori proyek
+    const resolvedRoot = path.resolve(__dirname);
+    const resolvedFile = path.resolve(filePath);
+    if (!resolvedFile.startsWith(resolvedRoot)) {
+      return sendJson(res, 403, { status: "error", message: "Akses ditolak." });
+    }
+
+    fs.stat(resolvedFile, (statErr, stats) => {
+      if (!statErr && stats.isFile()) {
+        const ext = path.extname(resolvedFile).toLowerCase();
+        const contentType = MIME_TYPES[ext] || "application/octet-stream";
+        res.writeHead(200, { "Content-Type": contentType });
+        fs.createReadStream(resolvedFile).pipe(res);
+      } else {
+        sendJson(res, 404, {
+          status: "not_found",
+          message: "File tidak ditemukan. Gunakan /dashboard.html atau /api/games."
+        });
+      }
+    });
+  } catch (err) {
+    console.error("Error HTTP server:", err.message);
+    sendJson(res, 500, { status: "error", message: "Internal server error." });
+  }
 });
 
 const wss = new WebSocketServer({ server });
@@ -202,7 +371,7 @@ wss.on("connection", (ws) => {
           recomputeConnectedSlots(oldRoom);
         }
 
-        const { code, room } = getOrCreateRoom(payload.roomCode);
+        const { code, room } = getOrCreateRoom(payload.roomCode, payload.gameId || null);
         ws.meta.roomCode = code;
         ws.meta.role = payload.role || "client";
         ws.meta.slotIndex = typeof payload.slotIndex === "number" ? payload.slotIndex : null;
@@ -211,6 +380,7 @@ wss.on("connection", (ws) => {
         const count = recomputeConnectedSlots(room);
         const connectedSlots = Array.from(room.connectedSlots).sort((a, b) => a - b);
         const dashCount = room.dashboardCount || 0;
+        const assets = resolveGameAssets(room.gameId);
 
         const lockInfo = room.voiceLock
           ? {
@@ -226,6 +396,8 @@ wss.on("connection", (ws) => {
             JSON.stringify({
               event: "STATE_SYNC",
               roomCode: code,
+              gameId: room.gameId,
+              assets,
               state: room.lastState,
               voiceLock: lockInfo,
               connectedPlayersCount: count,
@@ -256,9 +428,31 @@ wss.on("connection", (ws) => {
       room.clients.add(ws);
       recomputeConnectedSlots(room);
 
+      // Ganti game aktif untuk satu room -> semua Pad otomatis pindah pad
+      if (payload.event === "SET_GAME") {
+        const nextAssets = resolveGameAssets(payload.gameId);
+        room.gameId = nextAssets.gameId;
+        room.lastState = createLobbyState(code, nextAssets.gameId);
+        clearVoiceLock(code, "game_changed");
+
+        broadcastToRoom(code, {
+          event: "GAME_CHANGED",
+          roomCode: code,
+          gameId: room.gameId,
+          assets: nextAssets,
+          state: room.lastState,
+          toast: {
+            message: `Game diganti ke ${nextAssets.name}. Pad HP menyesuaikan otomatis.`,
+            type: "info"
+          }
+        });
+        return;
+      }
+
+      // Floor Control: Request Mic (maksimal 1 pembicara aktif)
       if (payload.event === "VOICE_REQUEST") {
         const slotIndex =
-          typeof payload.slotIndex === "number" ? payload.slotIndex : ws.meta.slotIndex ?? 0;
+          typeof payload.slotIndex === "number" ? payload.slotIndex : (ws.meta.slotIndex ?? 0);
         const speakerName = String(payload.speakerName || `HP ${slotIndex + 1}`).slice(0, 24);
 
         if (room.voiceLock && room.voiceLock.socket !== ws && room.voiceLock.socket.readyState === 1) {
@@ -269,19 +463,32 @@ wss.on("connection", (ws) => {
                 roomCode: code,
                 speakerSlot: room.voiceLock.slotIndex,
                 speakerName: room.voiceLock.speakerName,
-                toast: { message: `Mic sedang dipakai ${room.voiceLock.speakerName}.`, type: "warn" }
+                toast: {
+                  message: `Mic sedang dipakai ${room.voiceLock.speakerName}.`,
+                  type: "warn"
+                }
               })
             );
           }
           return;
         }
 
-        if (room.voiceLock && room.voiceLock.timer) clearTimeout(room.voiceLock.timer);
+        if (room.voiceLock && room.voiceLock.timer) {
+          clearTimeout(room.voiceLock.timer);
+        }
 
         const expiresAt = Date.now() + VOICE_LOCK_SAFETY_MS;
-        const timer = setTimeout(() => clearVoiceLock(code, "timeout"), VOICE_LOCK_SAFETY_MS);
+        const timer = setTimeout(() => {
+          clearVoiceLock(code, "timeout");
+        }, VOICE_LOCK_SAFETY_MS);
 
-        room.voiceLock = { socket: ws, slotIndex, speakerName, expiresAt, timer };
+        room.voiceLock = {
+          socket: ws,
+          slotIndex,
+          speakerName,
+          expiresAt,
+          timer
+        };
 
         broadcastToRoom(code, {
           event: "VOICE_LOCKED",
@@ -289,19 +496,26 @@ wss.on("connection", (ws) => {
           speakerSlot: slotIndex,
           speakerName,
           expiresAt,
-          voiceLock: { locked: true, slotIndex, speakerName, expiresAt }
+          voiceLock: {
+            locked: true,
+            slotIndex,
+            speakerName,
+            expiresAt
+          }
         });
         return;
       }
 
+      // Floor Control: Release Mic tanpa mengirim clip
       if (payload.event === "VOICE_RELEASE") {
         releaseVoiceLockIfOwner(code, ws, "cancelled");
         return;
       }
 
+      // Broadcast klip suara (maksimal 5 detik)
       if (payload.event === "VOICE_CLIP") {
         const slotIndex =
-          typeof payload.slotIndex === "number" ? payload.slotIndex : ws.meta.slotIndex ?? 0;
+          typeof payload.slotIndex === "number" ? payload.slotIndex : (ws.meta.slotIndex ?? 0);
         const speakerName = String(payload.speakerName || `HP ${slotIndex + 1}`).slice(0, 24);
         const durationMs = Math.max(
           200,
@@ -335,12 +549,15 @@ wss.on("connection", (ws) => {
 
       if (payload.event === "STATE_SYNC" && payload.state) {
         room.lastState = payload.state;
+        if (payload.state.gameId) {
+          room.gameId = sanitizeGameId(payload.state.gameId) || room.gameId;
+        }
         broadcastToRoom(
           code,
           {
             event: "STATE_SYNC",
             roomCode: code,
-            state: payload.state,
+            state: room.lastState,
             toast: payload.toast || null
           },
           ws
@@ -354,25 +571,10 @@ wss.on("connection", (ws) => {
           {
             event: "GAME_ACTION",
             roomCode: code,
-            game: payload.game || "monopoli",
             action: payload.action,
             state: room.lastState
           },
           null
-        );
-        return;
-      }
-
-      if (payload.event === "PING_DASHBOARD") {
-        broadcastToRoom(
-          code,
-          {
-            event: "PING_DASHBOARD",
-            roomCode: code,
-            game: payload.game || "monopoli",
-            slotIndex: typeof payload.slotIndex === "number" ? payload.slotIndex : ws.meta.slotIndex
-          },
-          ws
         );
       }
     } catch (err) {
@@ -391,5 +593,7 @@ wss.on("connection", (ws) => {
 });
 
 server.listen(PORT, "0.0.0.0", () => {
-  console.log(`Nusantara Arcade Server berjalan di port ${PORT}`);
+  const games = discoverGames();
+  console.log(`MultiGame Server berjalan di port ${PORT}`);
+  console.log(`Game terdeteksi otomatis (${games.length}):`, games.map((g) => g.id).join(", ") || "belum ada");
 });
