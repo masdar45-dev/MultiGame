@@ -15,6 +15,13 @@
   const COLORS = ["Merah", "Kuning", "Hijau", "Biru"];
   const VALUES = ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "SKIP", "REV", "+2"];
 
+  function getSeatLayout(playerCount) {
+    const count = Math.max(2, Math.min(4, Number(playerCount) || 2));
+    if (count === 2) return ["bottom", "top"];
+    if (count === 3) return ["bottom", "left", "top"];
+    return ["bottom", "left", "top", "right"];
+  }
+
   function nowTime() {
     return new Date().toTimeString().slice(0, 5);
   }
@@ -184,6 +191,7 @@
 
   global.UnoGame = {
     PLAYER_COLORS,
+    getSeatLayout,
     createGameState,
     handlePadAction
   };
