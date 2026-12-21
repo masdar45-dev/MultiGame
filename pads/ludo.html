@@ -493,10 +493,17 @@
 
     function renderSlotButtons(playersList, isStarted) {
       const wrap = document.getElementById("slot-buttons");
+      if (!wrap) return;
       const maxSlots = isStarted ? Math.max(2, playersList.length) : 4;
       wrap.innerHTML = "";
       for (let i = 0; i < maxSlots; i++) {
-        const p = playersList[i] || DEFAULT_SLOTS[i];
+        const existing = playersList[i];
+        const fallback = DEFAULT_SLOTS[i % DEFAULT_SLOTS.length];
+        const p = {
+          id: i,
+          name: (existing && existing.name) || fallback.name,
+          colorHex: (existing && existing.colorHex) || fallback.colorHex
+        };
         const active = i === selectedSlot;
         const btn = document.createElement("button");
         btn.type = "button";
@@ -508,7 +515,7 @@
           renderPad();
         };
         btn.className = `py-2 px-2.5 rounded-xl text-xs font-extrabold border flex items-center justify-center gap-1.5 ${active ? "bg-white text-slate-950 border-white" : "bg-slate-800 text-slate-300 border-slate-700"}`;
-        btn.innerHTML = `<span class="w-2.5 h-2.5 rounded-full" style="background:${p.colorHex}"></span><span class="truncate">${p.name}</span>`;
+        btn.innerHTML = `<span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${p.colorHex}"></span><span class="truncate">${p.name}</span>`;
         wrap.appendChild(btn);
       }
     }
@@ -616,10 +623,11 @@
       document.getElementById("finish-count-badge").textContent = `${finishedCount}/4 Finish`;
 
       const grid = document.getElementById("tokens-grid");
+      if (!grid) return;
       grid.innerHTML = "";
       tokens.forEach((tok) => {
         const isFinish = tok.progress >= (Core?.FINISH_PROGRESS || 56);
-        const canMove = isMyTurn && gameState?.hasRolledThisTurn && Core && Core.canMoveToken(tok, gameState.diceValue);
+        const canMove = isMyTurn && Boolean(gameState?.hasRolledThisTurn) && Core && Core.canMoveToken(tok, gameState.diceValue);
         const statusText = tok.progress < 0 ? "Di Kandang" : isFinish ? "FINISH ✓" : `Langkah ${tok.progress}/56`;
 
         const btn = document.createElement("button");
