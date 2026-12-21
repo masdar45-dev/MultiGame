@@ -101,6 +101,23 @@
 
       <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-3 flex-1">
         <div class="text-[11px] font-black uppercase tracking-wider text-cyan-300 mb-2">Log Permainan</div>
+        <div id="logs-panel" class="space-y-1.5 max-h-72 overflow-y-auto text-[11px] text-slate-300"></div>
+      </div>
+    </aside>
+  </main>
+
+  <script src="/game/monopoli.js"></script>
+  <script>
+    const urlParams = new URLSearchParams(window.location.search);
+    let roomCode = (urlParams.get("room") || "NUSA88").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 10) || "NUSA88";
+    let gameState = null;
+    let ws = null;
+    let reconnectTimer = null;
+
+    function getCore() {
+      return window.MonopolyGame || window.ActiveGame || null;
+    }
+
     function getPadUrl(slot = 0) {
       const safeRoom = encodeURIComponent(roomCode || "NUSA88");
       const basePath = window.location.pathname.includes("/boards/") ? "../pad.html" : "/pad.html";
