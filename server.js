@@ -221,6 +221,30 @@ function recomputeConnectedSlots(room) {
   return slots.size;
 }
 
+function allocatePadSlot(room, requestedSlot, explicitSlot = false) {
+  recomputeConnectedSlots(room);
+  const occupied = room.connectedSlots;
+
+  if (
+    explicitSlot &&
+    typeof requestedSlot === "number" &&
+    Number.isInteger(requestedSlot) &&
+    requestedSlot >= 0 &&
+    requestedSlot <= 3 &&
+    !occupied.has(requestedSlot)
+  ) {
+    return requestedSlot;
+  }
+
+  for (let i = 0; i < 4; i++) {
+    if (!occupied.has(i)) {
+      return i;
+    }
+  }
+
+  return Math.max(0, Math.min(3, Number(requestedSlot) || 0));
+}
+
 function broadcastToRoom(roomCode, dataObj, excludeSocket = null) {
   const entry = rooms.get(roomCode);
   if (!entry) return;
@@ -374,7 +398,15 @@ wss.on("connection", (ws) => {
         const { code, room } = getOrCreateRoom(payload.roomCode, payload.gameId || null);
         ws.meta.roomCode = code;
         ws.meta.role = payload.role || "client";
-        ws.meta.slotIndex = typeof payload.slotIndex === "number" ? payload.slotIndex : null;
+
+        if (ws.meta.role === "pad") {
+          const hasExplicitSlot = payload.explicitSlot === true;
+          const reqSlot = typeof payload.slotIndex === "number" ? payload.slotIndex : 0;
+          ws.meta.slotIndex = allocatePadSlot(room, reqSlot, hasExplicitSlot);
+        } else {
+          ws.meta.slotIndex = typeof payload.slotIndex === "number" ? payload.slotIndex : null;
+        }
+
         room.clients.add(ws);
 
         const count = recomputeConnectedSlots(room);
@@ -396,6 +428,7 @@ wss.on("connection", (ws) => {
             JSON.stringify({
               event: "STATE_SYNC",
               roomCode: code,
+              assignedSlot: ws.meta.slotIndex,
               gameId: room.gameId,
               assets,
               state: room.lastState,
