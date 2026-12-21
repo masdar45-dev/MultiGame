@@ -107,14 +107,11 @@
     };
 
     function getBoardPageUrl(gameId) {
-      const assets = gameAssetsMap[gameId] || {};
       const params = new URLSearchParams({
         room: roomCode,
         game: gameId
       });
-      // Prioritaskan halaman papan utama khusus game; hindari fallback langsung ke /pad.html
-      const base = assets.boardUrl || `/boards/${gameId}.html`;
-      return `${base}?${params.toString()}`;
+      return `/boards/${gameId}.html?${params.toString()}`;
     }
 
     async function fetchGameList() {
