@@ -12,6 +12,14 @@
     { name: "HP 4 (Hijau)", hex: "#10b981", badge: "HP 4" }
   ];
 
+  // Metadata visual Domino Gaple (meja gelap berbingkai kayu + rantai berkelok)
+  const ARENA_THEME = {
+    title: "DOMINO GAPLE",
+    subtitle: "TV Arena • Rantai Balak & Timer Giliran",
+    tableStyle: "billiard-wood",
+    defaultTurnSeconds: 14
+  };
+
   function nowTime() {
     return new Date().toTimeString().slice(0, 5);
   }
@@ -63,6 +71,7 @@
       started: Boolean(started),
       turnNumber: 1,
       currentPlayerIndex: 0,
+      turnSecondsLeft: ARENA_THEME.defaultTurnSeconds,
       boardLeftEnd: starterTile.left,
       boardRightEnd: starterTile.right,
       starterTile,
@@ -173,6 +182,7 @@
 
   global.DominoGame = {
     PLAYER_COLORS,
+    ARENA_THEME,
     createGameState,
     handlePadAction
   };
