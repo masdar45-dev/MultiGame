@@ -15,6 +15,14 @@
   const COLORS = ["Merah", "Kuning", "Hijau", "Biru"];
   const VALUES = ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "SKIP", "REV", "+2"];
 
+  // Metadata visual UNO Party (meja putaran arah panah, badge UNO! saat 1 kartu)
+  const ARENA_THEME = {
+    title: "UNO PARTY",
+    subtitle: "TV Arena • Arah Putaran & Kartu Aktif",
+    showRotationArrows: true,
+    unoBadgeThreshold: 1
+  };
+
   function getSeatLayout(playerCount) {
     const count = Math.max(2, Math.min(4, Number(playerCount) || 2));
     if (count === 2) return ["bottom", "top"];
@@ -50,7 +58,7 @@
     const count = Math.max(2, Math.min(4, Number(playerCount) || 4));
     const deck = buildDeck();
     const hands = Array.from({ length: count }, () => deck.splice(0, 7));
-    const topCard = deck.pop() || { id: "start", color: "Merah", value: "5" };
+    const topCard = deck.pop() || { id: "start", color: "Merah", value: "7" };
 
     const players = Array.from({ length: count }, (_, i) => {
       const pal = PLAYER_COLORS[i];
@@ -61,7 +69,8 @@
         colorHex: pal.hex,
         hand: hands[i],
         selectedIdx: 0,
-        calledUno: false
+        calledUno: false,
+        unoReady: hands[i].length <= 2
       };
     });
 
@@ -72,12 +81,13 @@
       turnNumber: 1,
       direction: 1,
       currentPlayerIndex: 0,
+      turnSecondsLeft: 14,
       deck,
       discardPile: [topCard],
       activeColor: topCard.color,
       winnerId: null,
       lastMessage: started
-        ? `UNO dimulai! Kartu atas: ${topCard.color} ${topCard.value}.`
+        ? `UNO dimulai! Kartu aktif: ${topCard.color} ${topCard.value}.`
         : "Menunggu mulai UNO.",
       players,
       logs: [{ time: nowTime(), text: `Room UNO ${roomCode} siap.` }]
@@ -191,6 +201,7 @@
 
   global.UnoGame = {
     PLAYER_COLORS,
+    ARENA_THEME,
     getSeatLayout,
     createGameState,
     handlePadAction
