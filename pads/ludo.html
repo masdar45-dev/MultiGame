@@ -172,6 +172,8 @@
     const PTT_MAX_MS = 5000;
     const urlParams = new URLSearchParams(window.location.search);
     let roomCode = (urlParams.get("room") || "NUSA88").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 10) || "NUSA88";
+    const hasExplicitSlotParam = urlParams.has("slot");
+    let explicitSlotRequested = hasExplicitSlotParam;
     let selectedSlot = Math.max(0, Math.min(3, Number(urlParams.get("slot") || 0)));
     let gameState = null;
     let connectedPlayersCount = 0;
@@ -381,7 +383,14 @@
         isConnected = true;
         if (dot) dot.className = "w-2.5 h-2.5 rounded-full bg-emerald-400 shrink-0";
         if (statusText) statusText.textContent = "Terhubung";
-        ws.send(JSON.stringify({ event: "JOIN_ROOM", roomCode, role: "pad", slotIndex: selectedSlot, gameId: "ludo" }));
+        ws.send(JSON.stringify({
+          event: "JOIN_ROOM",
+          roomCode,
+          role: "pad",
+          slotIndex: selectedSlot,
+          explicitSlot: explicitSlotRequested,
+          gameId: "ludo"
+        }));
         renderPad();
         renderPttUi();
       };
@@ -389,6 +398,10 @@
         try {
           const msg = JSON.parse(event.data);
           if (msg.roomCode !== roomCode) return;
+          if (typeof msg.assignedSlot === "number" && msg.assignedSlot >= 0 && msg.assignedSlot <= 3) {
+            selectedSlot = msg.assignedSlot;
+            explicitSlotRequested = true;
+          }
           if (typeof msg.connectedPlayersCount === "number") connectedPlayersCount = msg.connectedPlayersCount;
           if (Array.isArray(msg.connectedSlots) && msg.connectedSlots.length > connectedPlayersCount) {
             connectedPlayersCount = msg.connectedSlots.length;
@@ -509,8 +522,16 @@
         btn.type = "button";
         btn.onclick = () => {
           selectedSlot = i;
+          explicitSlotRequested = true;
           if (ws && ws.readyState === WebSocket.OPEN) {
-            ws.send(JSON.stringify({ event: "JOIN_ROOM", roomCode, role: "pad", slotIndex: selectedSlot, gameId: "ludo" }));
+            ws.send(JSON.stringify({
+              event: "JOIN_ROOM",
+              roomCode,
+              role: "pad",
+              slotIndex: selectedSlot,
+              explicitSlot: true,
+              gameId: "ludo"
+            }));
           }
           renderPad();
         };
