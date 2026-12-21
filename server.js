@@ -654,6 +654,32 @@ wss.on("connection", (ws) => {
           }
         }
 
+        // Fallback aman jika core tidak tersedia atau gagal memuat START_GAME
+        if (!changed && payload.action.type === "START_GAME") {
+          const count = Math.max(2, Math.min(4, Number(payload.action.playerCount) || 4));
+          if (!room.lastState || typeof room.lastState !== "object") {
+            room.lastState = createLobbyState(code, room.gameId);
+          }
+          if (Array.isArray(room.lastState.players) && room.lastState.players.length > count) {
+            room.lastState.players = room.lastState.players.slice(0, count);
+          }
+          room.lastState.started = true;
+          room.lastState.currentPlayerIndex = 0;
+          room.lastState.turnNumber = room.lastState.turnNumber || 1;
+          room.lastState.hasRolledThisTurn = false;
+          room.lastState.lastCardMessage = `Game ${room.gameId} dimulai (${count} pemain)! Giliran ${room.lastState.players?.[0]?.name || "HP 1"}.`;
+          room.lastState.logs = room.lastState.logs || [];
+          room.lastState.logs.unshift({
+            time: new Date().toTimeString().slice(0, 5),
+            text: room.lastState.lastCardMessage
+          });
+          changed = true;
+          actionToast = {
+            message: `Game ${room.gameId} dimulai (${count} pemain)!`,
+            type: "success"
+          };
+        }
+
         if (changed) {
           room.lastState.gameId = room.gameId;
           broadcastToRoom(
