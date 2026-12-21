@@ -100,7 +100,6 @@
       </div>
 
       <div class="flex items-center flex-wrap gap-2">
-        <!-- Dropdown game terdeteksi otomatis dari folder game/*.js -->
         <div class="flex items-center gap-1.5 bg-slate-800 border border-slate-700 rounded-xl px-2 py-1">
           <span class="text-[10px] text-slate-400">GAME:</span>
           <select id="game-select" onchange="handleGameSelect(this.value)" class="bg-transparent text-xs font-bold text-emerald-300 focus:outline-none cursor-pointer">
@@ -272,7 +271,6 @@
         return;
       }
 
-      // Hapus script core lama agar pergantian game bersih
       document.querySelectorAll("script[data-game-core='1']").forEach((el) => el.remove());
       window.ActiveGame = undefined;
 
