@@ -32,6 +32,16 @@
     99: 41
   };
 
+  // Palet warna petak pastel bergantian seperti papan Ular Tangga klasik + ikon finish #100
+  const BOARD_PALETTE = ["#fde68a", "#bae6fd", "#fecdd3", "#bbf7d0", "#ddd6fe"];
+
+  const ARENA_THEME = {
+    title: "ULAR TANGGA",
+    subtitle: "TV Arena • 100 Petak, Tangga Kayu & Ular Berpola",
+    finishTile: 100,
+    trophyIcon: "🏆"
+  };
+
   // Mengubah nomor petak 1..100 menjadi koordinat pusat (x, y) dalam skala 0..1000 (boustrophedon)
   function getCellCenter(num) {
     const n = Math.max(1, Math.min(100, Number(num) || 1));
@@ -199,6 +209,8 @@
     PLAYER_COLORS,
     LADDERS,
     SNAKES,
+    BOARD_PALETTE,
+    ARENA_THEME,
     getCellCenter,
     getJumpOverlays,
     createGameState,
