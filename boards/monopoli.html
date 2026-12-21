@@ -74,7 +74,7 @@
           <span class="text-[10px] text-slate-400">ROOM:</span>
           <input id="room-code-input" type="text" value="NUSA88" maxlength="10" oninput="handleRoomChange(this.value)" class="w-20 bg-transparent text-xs font-mono font-bold text-amber-300 uppercase focus:outline-none" />
         </div>
-        <a id="link-pad-game" href="/pad.html?room=NUSA88&slot=0&game=monopoli&autoconnect=1" target="_blank" class="px-3 py-1.5 rounded-xl text-xs font-black bg-emerald-400 hover:bg-emerald-300 text-slate-950 transition">📱 Buka Pad Monopoli</a>
+        <a id="link-pad-game" href="/pad.html?room=NUSA88&slot=0&game=monopoli&autoconnect=1" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-xl text-xs font-black bg-emerald-400 hover:bg-emerald-300 text-slate-950 transition">📱 Buka Pad Monopoli</a>
         <button id="btn-fullscreen" type="button" onclick="toggleFullscreen()" class="px-2.5 py-1.5 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-700 text-white border border-slate-700 transition">⛶ Fullscreen</button>
       </div>
     </div>
@@ -119,16 +119,21 @@
     }
 
     function syncNavigationLinks() {
+      const safeRoom = encodeURIComponent(roomCode || "NUSA88");
       const backEl = document.getElementById("btn-back-dashboard");
       const padEl = document.getElementById("link-pad-game");
-      if (backEl) backEl.href = `/dashboard.html?room=${encodeURIComponent(roomCode)}&game=monopoli`;
-      if (padEl) padEl.href = `/pad.html?room=${encodeURIComponent(roomCode)}&slot=0&game=monopoli&autoconnect=1`;
+      if (backEl) backEl.href = `/dashboard.html?room=${safeRoom}&game=monopoli`;
+      if (padEl) {
+        padEl.href = `/pad.html?room=${safeRoom}&slot=0&game=monopoli&autoconnect=1`;
+        padEl.setAttribute("target", "_blank");
+        padEl.setAttribute("rel", "noopener noreferrer");
+      }
 
       const slotsWrap = document.getElementById("pad-slots-links");
       if (slotsWrap) {
         slotsWrap.innerHTML = [0, 1, 2, 3].map((i) => {
-          const href = `/pad.html?room=${encodeURIComponent(roomCode)}&slot=${i}&game=monopoli&autoconnect=1`;
-          return `<a href="${href}" target="_blank" class="px-2.5 py-2 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-700 border border-slate-700 text-center text-emerald-300 transition">HP ${i + 1} ↗</a>`;
+          const href = `/pad.html?room=${safeRoom}&slot=${i}&game=monopoli&autoconnect=1`;
+          return `<a href="${href}" target="_blank" rel="noopener noreferrer" class="px-2.5 py-2 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-700 border border-slate-700 text-center text-emerald-300 transition">HP ${i + 1} ↗</a>`;
         }).join("");
       }
     }
