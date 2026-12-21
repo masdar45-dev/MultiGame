@@ -28,6 +28,7 @@ const MIME_TYPES = {
 };
 
 const rooms = new Map();
+const gameCores = new Map();
 
 function sanitizeGameId(raw) {
   return String(raw || "")
@@ -55,10 +56,45 @@ function safeReadDir(dirPath) {
 }
 
 /**
+ * Memuat core engine secara aman di sandbox agar GAME_ACTION
+ * (termasuk START_GAME, ROLL_DICE, PLAY_TILE, MOVE_TOKEN, dll.)
+ * dapat dieksekusi di server dan disinkronkan ke semua Pad & Board.
+ */
+function loadGameCore(gameId) {
+  const cleanId = sanitizeGameId(gameId);
+  if (!cleanId) return null;
+  if (gameCores.has(cleanId)) return gameCores.get(cleanId);
+
+  const corePath = path.join(GAME_DIR, `${cleanId}.js`);
+  if (!fs.existsSync(corePath)) return null;
+
+  try {
+    const sandbox = { window: {}, globalThis: {} };
+    sandbox.window = sandbox;
+    sandbox.globalThis = sandbox;
+    const code = fs.readFileSync(corePath, "utf8");
+    const fn = new Function("window", "globalThis", code);
+    fn(sandbox.window, sandbox.globalThis);
+
+    const core =
+      sandbox.MonopolyGame ||
+      sandbox.LudoGame ||
+      sandbox.GapleGame ||
+      sandbox.ActiveGame ||
+      null;
+
+    if (core && typeof core.createGameState === "function") {
+      gameCores.set(cleanId, core);
+      return core;
+    }
+  } catch (err) {
+    console.error(`Gagal memuat core game "${cleanId}":`, err.message);
+  }
+  return null;
+}
+
+/**
  * Memindai folder game/*.js dan pads/*.html secara otomatis.
- * Setiap game baru yang ditambahkan cukup mengikuti pasangan ID:
- * - game/<id>.js
- * - pads/<id>.html (opsional; jika belum ada akan fallback ke /pad.html)
  */
 function discoverGames() {
   const gameEntries = safeReadDir(GAME_DIR);
@@ -126,12 +162,33 @@ function resolveGameAssets(requestedGameId) {
 }
 
 function createLobbyState(roomCode, gameId = "monopoli") {
+  const core = loadGameCore(gameId);
   const colors = [
     { name: "HP 1 (Merah)", badge: "HP 1", colorHex: "#f43f5e" },
     { name: "HP 2 (Biru)", badge: "HP 2", colorHex: "#0ea5e9" },
     { name: "HP 3 (Emas)", badge: "HP 3", colorHex: "#f59e0b" },
     { name: "HP 4 (Hijau)", badge: "HP 4", colorHex: "#10b981" }
   ];
+
+  if (core && typeof core.createGameState === "function") {
+    try {
+      const state = core.createGameState(
+        4,
+        colors.map((c) => c.name),
+        roomCode,
+        false,
+        gameId
+      );
+      if (state && typeof state === "object") {
+        state.roomCode = roomCode;
+        state.gameId = gameId;
+        state.started = false;
+        return state;
+      }
+    } catch (err) {
+      console.error(`Gagal membuat state awal untuk "${gameId}":`, err.message);
+    }
+  }
 
   const players = colors.map((c, idx) => ({
     id: idx,
@@ -290,7 +347,6 @@ const server = http.createServer((req, res) => {
     const reqUrl = new URL(req.url, `http://${req.headers.host || "localhost"}`);
     let pathname = reqUrl.pathname;
 
-    // Endpoint auto-discovery daftar game & resolusi core/pad
     if (pathname === "/api/games") {
       const games = discoverGames();
       return sendJson(res, 200, {
@@ -322,7 +378,6 @@ const server = http.createServer((req, res) => {
     const safePath = path.normalize(pathname).replace(/^(\.\.[\/\\])+/, "");
     const filePath = path.join(__dirname, safePath);
 
-    // Cegah akses di luar direktori proyek
     const resolvedRoot = path.resolve(__dirname);
     const resolvedFile = path.resolve(filePath);
     if (!resolvedFile.startsWith(resolvedRoot)) {
@@ -435,7 +490,6 @@ wss.on("connection", (ws) => {
       room.clients.add(ws);
       recomputeConnectedSlots(room);
 
-      // Ganti game aktif untuk satu room -> semua Pad otomatis pindah pad
       if (payload.event === "SET_GAME") {
         const nextAssets = resolveGameAssets(payload.gameId);
         room.gameId = nextAssets.gameId;
@@ -456,7 +510,6 @@ wss.on("connection", (ws) => {
         return;
       }
 
-      // Floor Control: Request Mic (maksimal 1 pembicara aktif)
       if (payload.event === "VOICE_REQUEST") {
         const slotIndex =
           typeof payload.slotIndex === "number" ? payload.slotIndex : (ws.meta.slotIndex ?? 0);
@@ -513,13 +566,11 @@ wss.on("connection", (ws) => {
         return;
       }
 
-      // Floor Control: Release Mic tanpa mengirim clip
       if (payload.event === "VOICE_RELEASE") {
         releaseVoiceLockIfOwner(code, ws, "cancelled");
         return;
       }
 
-      // Broadcast klip suara (maksimal 5 detik)
       if (payload.event === "VOICE_CLIP") {
         const slotIndex =
           typeof payload.slotIndex === "number" ? payload.slotIndex : (ws.meta.slotIndex ?? 0);
@@ -573,16 +624,62 @@ wss.on("connection", (ws) => {
       }
 
       if (payload.event === "GAME_ACTION" && payload.action) {
-        broadcastToRoom(
-          code,
-          {
-            event: "GAME_ACTION",
-            roomCode: code,
-            action: payload.action,
-            state: room.lastState
-          },
-          null
-        );
+        const core = loadGameCore(room.gameId);
+        let changed = false;
+        let actionToast = null;
+
+        if (core) {
+          const needsLudoInit =
+            room.gameId === "ludo" &&
+            (!room.lastState || !Array.isArray(room.lastState.players) || !room.lastState.players[0]?.tokens);
+          const needsGapleInit =
+            room.gameId === "gaple" &&
+            (!room.lastState || !Array.isArray(room.lastState.boardChain));
+
+          if (needsLudoInit || needsGapleInit) {
+            const existingNames = Array.isArray(room.lastState?.players)
+              ? room.lastState.players.map((p) => p.name)
+              : [];
+            room.lastState = core.createGameState(4, existingNames, code, false, room.gameId);
+          }
+
+          if (typeof core.handlePadGameAction === "function") {
+            try {
+              const result = core.handlePadGameAction(room.lastState, payload.action) || {};
+              changed = Boolean(result.changed);
+              actionToast = result.toast || null;
+            } catch (err) {
+              console.error(`Error handlePadGameAction (${room.gameId}):`, err.message);
+            }
+          }
+        }
+
+        if (changed) {
+          room.lastState.gameId = room.gameId;
+          broadcastToRoom(
+            code,
+            {
+              event: "STATE_SYNC",
+              roomCode: code,
+              gameId: room.gameId,
+              state: room.lastState,
+              toast: actionToast
+            },
+            null
+          );
+        } else {
+          broadcastToRoom(
+            code,
+            {
+              event: "GAME_ACTION",
+              roomCode: code,
+              action: payload.action,
+              state: room.lastState,
+              toast: actionToast
+            },
+            null
+          );
+        }
       }
     } catch (err) {
       console.error("Error memproses pesan WS:", err.message);
