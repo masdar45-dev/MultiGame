@@ -6,13 +6,66 @@
   "use strict";
 
   const PLAYER_COLORS = [
-    { name: "HP 1 (Merah)", hex: "#f43f5e", badge: "HP 1" },
+    { name: "HP 1 (Merah)", hex: "#ef4444", badge: "HP 1" },
     { name: "HP 2 (Biru)", hex: "#0ea5e9", badge: "HP 2" },
     { name: "HP 3 (Emas)", hex: "#f59e0b", badge: "HP 3" },
-    { name: "HP 4 (Hijau)", hex: "#10b981", badge: "HP 4" }
+    { name: "HP 4 (Hijau)", hex: "#22c55e", badge: "HP 4" }
   ];
 
-  const TRACK_LENGTH = 56; // 0 = kandang, 1..51 jalur utama, 52..56 home stretch
+  const TRACK_LENGTH = 56;
+
+  // Koordinat kandang (home base) 15x15 untuk 4 bidak per pemain
+  const HOME_BASES = {
+    0: [[2, 2], [2, 4], [4, 2], [4, 4]],       // Merah (kiri atas)
+    1: [[2, 11], [2, 13], [4, 11], [4, 13]],    // Biru (kanan atas)
+    2: [[11, 11], [11, 13], [13, 11], [13, 13]], // Kuning (kanan bawah)
+    3: [[11, 2], [11, 4], [13, 2], [13, 4]]     // Hijau (kiri bawah)
+  };
+
+  // Jalur utama 52 petak searah jarum jam pada grid 15x15 (1-based row/col)
+  const MAIN_TRACK = [
+    [7, 2], [7, 3], [7, 4], [7, 5], [7, 6],
+    [6, 7], [5, 7], [4, 7], [3, 7], [2, 7], [1, 7],
+    [1, 8], [1, 9],
+    [2, 9], [3, 9], [4, 9], [5, 9], [6, 9],
+    [7, 10], [7, 11], [7, 12], [7, 13], [7, 14], [7, 15],
+    [8, 15], [9, 15],
+    [9, 14], [9, 13], [9, 12], [9, 11], [9, 10],
+    [10, 9], [11, 9], [12, 9], [13, 9], [14, 9], [15, 9],
+    [15, 8], [15, 7],
+    [14, 7], [13, 7], [12, 7], [11, 7], [10, 7],
+    [9, 6], [9, 5], [9, 4], [9, 3], [9, 2], [9, 1],
+    [8, 1], [7, 1]
+  ];
+
+  const START_OFFSETS = [0, 13, 26, 39];
+
+  const HOME_STRETCHES = {
+    0: [[8, 2], [8, 3], [8, 4], [8, 5], [8, 6], [8, 7]],
+    1: [[2, 8], [3, 8], [4, 8], [5, 8], [6, 8], [7, 8]],
+    2: [[8, 14], [8, 13], [8, 12], [8, 11], [8, 10], [8, 9]],
+    3: [[14, 8], [13, 8], [12, 8], [11, 8], [10, 8], [9, 8]]
+  };
+
+  function getTokenCoord(playerId, tokenIdx, pos) {
+    const pid = Number(playerId) || 0;
+    const tid = Math.max(0, Math.min(3, Number(tokenIdx) || 0));
+    if (!pos || pos <= 0) {
+      const base = (HOME_BASES[pid] || HOME_BASES[0])[tid];
+      return { row: base[0], col: base[1] };
+    }
+    if (pos >= TRACK_LENGTH) {
+      return { row: 8, col: 8 };
+    }
+    if (pos > 51) {
+      const stretch = HOME_STRETCHES[pid] || HOME_STRETCHES[0];
+      const idx = Math.min(stretch.length - 1, pos - 52);
+      return { row: stretch[idx][0], col: stretch[idx][1] };
+    }
+    const offset = START_OFFSETS[pid] || 0;
+    const coord = MAIN_TRACK[(offset + (pos - 1)) % MAIN_TRACK.length];
+    return { row: coord[0], col: coord[1] };
+  }
 
   function nowTime() {
     return new Date().toTimeString().slice(0, 5);
@@ -33,7 +86,7 @@
         name: (names && names[i]) || pal.name,
         badge: pal.badge,
         colorHex: pal.hex,
-        tokens: [0, 0, 0, 0], // 4 bidak per pemain
+        tokens: [0, 0, 0, 0],
         selectedToken: 0,
         finishedTokens: 0
       };
@@ -130,6 +183,11 @@
   global.LudoGame = {
     PLAYER_COLORS,
     TRACK_LENGTH,
+    HOME_BASES,
+    MAIN_TRACK,
+    START_OFFSETS,
+    HOME_STRETCHES,
+    getTokenCoord,
     createGameState,
     handlePadAction
   };
