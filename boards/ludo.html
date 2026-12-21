@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Papan Ludo Nusantara — MultiGame</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+  <style>
+    body { font-family: 'Inter', system-ui, sans-serif; background-color: #020617; color: #f8fafc; }
+    .ludo-board-grid {
+      width: 100%;
+      max-width: min(80vh, 760px);
+      margin: 0 auto;
+      background: #cfe8d5;
+      border: 4px solid #78350f;
+      border-radius: 18px;
+      overflow: hidden;
+    }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.35); border-radius: 9999px; }
+  </style>
+</head>
+<body class="min-h-dvh w-full flex flex-col bg-slate-950 text-slate-100">
+  <div id="toast-container" class="fixed top-16 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none"></div>
+
+  <header class="sticky top-0 z-30 bg-slate-900/95 backdrop-blur-md border-b border-amber-900/50 px-3 py-2">
+    <div class="w-full max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5">
+        <a id="btn-back-dashboard" href="/dashboard.html" class="px-3 py-1.5 rounded-xl text-xs font-black bg-slate-800 hover:bg-slate-700 text-amber-300 border border-slate-700 transition">← Dashboard</a>
+        <div class="flex items-center gap-2">
+          <span class="text-lg">🎲</span>
+          <h1 class="text-sm sm:text-base font-extrabold text-white">Papan Ludo Nusantara</h1>
+          <span id="relay-badge" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30">Menghubungkan...</span>
+        </div>
+      </div>
+
+      <div class="flex items-center flex-wrap gap-2">
+        <div class="flex items-center gap-1.5 bg-slate-800 border border-slate-700 rounded-xl px-2 py-1">
+          <span class="text-[10px] text-slate-400">ROOM:</span>
+          <input id="room-code-input" type="text" value="NUSA88" maxlength="10" oninput="handleRoomChange(this.value)" class="w-20 bg-transparent text-xs font-mono font-bold text-amber-300 uppercase focus:outline-none" />
+        </div>
+        <a id="link-pad-game" href="/pads/ludo.html?room=NUSA88&slot=0&game=ludo&autoconnect=1" target="_blank" class="px-3 py-1.5 rounded-xl text-xs font-black bg-emerald-400 hover:bg-emerald-300 text-slate-950 transition">📱 Buka Pad Ludo</a>
+        <button id="btn-fullscreen" type="button" onclick="toggleFullscreen()" class="px-2.5 py-1.5 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-700 text-white border border-slate-700 transition">⛶ Fullscreen</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="flex-1 w-full max-w-7xl mx-auto p-3 sm:p-4 grid grid-cols-1 xl:grid-cols-12 gap-4 items-start">
+    <section class="xl:col-span-9 bg-slate-900/70 border border-slate-800 rounded-3xl p-2.5 sm:p-4">
+      <div id="board-grid" class="ludo-board-grid"></div>
+    </section>
+
+    <aside class="xl:col-span-3 flex flex-col gap-3">
+      <div class="bg-slate-900/90 border border-amber-500/40 rounded-2xl p-3 flex items-center justify-between gap-3">
+        <div>
+          <div class="text-[10px] font-black uppercase tracking-wider text-amber-300">Dadu Terakhir</div>
+          <div id="dice-result-text" class="text-xl font-black text-white">-</div>
+          <div id="round-label" class="text-[11px] font-mono text-slate-400">RONDE #1</div>
+        </div>
+        <span class="text-3xl">🎲</span>
+      </div>
+
+      <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-3">
+        <div class="text-[11px] font-black uppercase tracking-wider text-amber-300 mb-2">Status Bidak Pemain</div>
+        <div id="players-panel" class="space-y-2"></div>
+      </div>
+
+      <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-3">
+        <div class="text-[11px] font-black uppercase tracking-wider text-emerald-300 mb-2">Link Pad HP (1–4)</div>
+        <div id="pad-slots-links" class="grid grid-cols-2 gap-1.5"></div>
+      </div>
+
+      <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-3 flex-1">
+        <div class="text-[11px] font-black uppercase tracking-wider text-cyan-300 mb-2">Log Permainan</div>
+        <div id="logs-panel" class="space-y-1.5 max-h-64 overflow-y-auto text-[11px] text-slate-300"></div>
+      </div>
+    </aside>
+  </main>
+
+  <script src="/game/ludo.js"></script>
+  <script>
+    const urlParams = new URLSearchParams(window.location.search);
+    let roomCode = (urlParams.get("room") || "NUSA88").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 10) || "NUSA88";
+    let gameState = null;
+    let ws = null;
+    let reconnectTimer = null;
+
+    function getCore() {
+      return window.LudoGame || window.ActiveGame || null;
+    }
+
+    function syncNavigationLinks() {
+      const backEl = document.getElementById("btn-back-dashboard");
+      const padEl = document.getElementById("link-pad-game");
+      if (backEl) backEl.href = `/dashboard.html?room=${encodeURIComponent(roomCode)}&game=ludo`;
+      if (padEl) padEl.href = `/pads/ludo.html?room=${encodeURIComponent(roomCode)}&slot=0&game=ludo&autoconnect=1`;
+
+      const slotsWrap = document.getElementById("pad-slots-links");
+      if (slotsWrap) {
+        slotsWrap.innerHTML = [0, 1, 2, 3].map((i) => {
+          const href = `/pads/ludo.html?room=${encodeURIComponent(roomCode)}&slot=${i}&game=ludo&autoconnect=1`;
+          return `<a href="${href}" target="_blank" class="px-2.5 py-2 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-700 border border-slate-700 text-center text-emerald-300 transition">HP ${i + 1} ↗</a>`;
+        }).join("");
+      }
+    }
+
+    function showToast(msg, type = "info") {
+      const wrap = document.getElementById("toast-container");
+      if (!wrap) return;
+      const el = document.createElement("div");
+      const map = {
+        info: "bg-slate-900 border-slate-700 text-slate-100",
+        success: "bg-emerald-950 border-emerald-500/60 text-emerald-200",
+        warn: "bg-amber-950 border-amber-500/60 text-amber-200",
+        danger: "bg-rose-950 border-rose-500/60 text-rose-200"
+      };
+      el.className = `px-4 py-2.5 rounded-2xl border shadow-xl text-xs font-bold ${map[type] || map.info}`;
+      el.textContent = msg;
+      wrap.appendChild(el);
+      setTimeout(() => { el.style.opacity = "0"; setTimeout(() => el.remove(), 250); }, 2500);
+    }
+
+    function toggleFullscreen() {
+      if (!document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => {});
+      else document.exitFullscreen().catch(() => {});
+    }
+
+    function renderBoard() {
+      const Core = getCore();
+      if (!Core) return;
+      if (!gameState) {
+        gameState = Core.createGameState(4, ["HP 1 (Merah)", "HP 2 (Biru)", "HP 3 (Emas)", "HP 4 (Hijau)"], roomCode, false, "ludo");
+      }
+
+      const gridEl = document.getElementById("board-grid");
+      if (gridEl && typeof Core.renderBoardToGrid === "function") {
+        Core.renderBoardToGrid(gridEl, gameState);
+      }
+
+      const roundEl = document.getElementById("round-label");
+      if (roundEl) roundEl.textContent = `RONDE #${gameState.roundNumber || gameState.turnNumber || 1}`;
+
+      const diceEl = document.getElementById("dice-result-text");
+      if (diceEl) {
+        const val = gameState.diceValue || (gameState.dice && gameState.dice[0]) || "-";
+        diceEl.textContent = gameState.started ? `Angka ${val}` : "Standby";
+      }
+
+      const playersPanel = document.getElementById("players-panel");
+      if (playersPanel) {
+        playersPanel.innerHTML = (gameState.players || []).map((p, idx) => {
+          const isTurn = gameState.started && idx === gameState.currentPlayerIndex;
+          const finishCount = (p.tokens || []).filter((t) => Number(t.progress) >= (Core.FINISH_PROGRESS || 56)).length;
+          return `
+            <div class="p-2.5 rounded-xl border ${isTurn ? "bg-emerald-950/50 border-emerald-400" : "bg-slate-950/70 border-slate-800"} flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="w-3 h-3 rounded-full shrink-0" style="background:${p.colorHex}"></span>
+                <span class="text-xs font-bold text-white truncate">${p.name}</span>
+              </div>
+              <span class="text-xs font-black text-amber-300 shrink-0">${finishCount}/4 Finish</span>
+            </div>
+          `;
+        }).join("");
+      }
+
+      const logsPanel = document.getElementById("logs-panel");
+      if (logsPanel) {
+        const logs = Array.isArray(gameState.logs) ? gameState.logs : [];
+        logsPanel.innerHTML = logs.length
+          ? logs.map((l) => `<div class="p-2 rounded-lg bg-slate-950/70 border border-slate-800/80"><span class="text-slate-500 font-mono mr-1.5">${l.time || ""}</span>${l.text}</div>`).join("")
+          : `<div class="text-slate-500">Belum ada aktivitas.</div>`;
+      }
+    }
+
+    function connectWs() {
+      if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null; }
+      if (ws) { try { ws.onclose = null; ws.close(); } catch (e) {} }
+
+      const badge = document.getElementById("relay-badge");
+      const proto = window.location.protocol === "https:" ? "wss:" : "ws:";
+      ws = new WebSocket(`${proto}//${window.location.host}`);
+
+      ws.onopen = () => {
+        if (badge) {
+          badge.textContent = "Terhubung";
+          badge.className = "text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30";
+        }
+        ws.send(JSON.stringify({ event: "JOIN_ROOM", roomCode, role: "dashboard", gameId: "ludo" }));
+      };
+
+      ws.onmessage = (ev) => {
+        try {
+          const msg = JSON.parse(ev.data);
+          if (msg.roomCode !== roomCode) return;
+          if (msg.state && (!msg.state.gameId || msg.state.gameId === "ludo")) {
+            gameState = msg.state;
+            renderBoard();
+          }
+          if (msg.toast) showToast(msg.toast.message, msg.toast.type || "info");
+        } catch (e) {}
+      };
+
+      ws.onclose = () => {
+        if (badge) {
+          badge.textContent = "Terputus";
+          badge.className = "text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-500/15 text-rose-300 border border-rose-500/30";
+        }
+        reconnectTimer = setTimeout(connectWs, 2200);
+      };
+    }
+
+    function handleRoomChange(val) {
+      roomCode = (val || "NUSA88").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 10) || "NUSA88";
+      document.getElementById("room-code-input").value = roomCode;
+      syncNavigationLinks();
+      connectWs();
+    }
+
+    window.addEventListener("DOMContentLoaded", () => {
+      document.getElementById("room-code-input").value = roomCode;
+      syncNavigationLinks();
+      renderBoard();
+      connectWs();
+    });
+  </script>
+</body>
+</html>
