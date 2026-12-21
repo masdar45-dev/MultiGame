@@ -13,13 +13,13 @@
   ];
 
   const LADDERS = {
-    4: 25,
-    13: 46,
-    33: 49,
-    42: 63,
-    50: 69,
-    62: 81,
-    74: 92
+  // Metadata visual TV Arena (100 petak, tangga kayu, ular berpola & dadu)
+  const ARENA_THEME = {
+    title: "ULAR TANGGA",
+    subtitle: "TV Arena • 100 Petak, Tangga Kayu & Ular Berpola",
+    finishTile: 100,
+    trophyIcon: "🏆",
+    diceFaces: ["⚀", "⚁", "⚂", "⚃", "⚄", "⚅"]
   };
 
   const SNAKES = {
@@ -101,6 +101,8 @@
       currentPlayerIndex: 0,
       selectedTile: 1,
       dice: 1,
+      diceFace: ARENA_THEME.diceFaces[0],
+      lastRoll: null,
       isRolling: false,
       hasRolledThisTurn: false,
       winnerId: null,
@@ -157,6 +159,8 @@
       if (state.currentPlayerIndex !== slot || state.hasRolledThisTurn) return { changed: false };
       const roll = Math.floor(Math.random() * 6) + 1;
       state.dice = roll;
+      state.diceFace = ARENA_THEME.diceFaces[roll - 1] || "🎲";
+      state.lastRoll = { playerId: player.id, value: roll, at: Date.now() };
       state.hasRolledThisTurn = true;
 
       const nextPos = player.position + roll;
