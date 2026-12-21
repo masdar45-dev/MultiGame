@@ -47,6 +47,15 @@
     3: [[14, 8], [13, 8], [12, 8], [11, 8], [10, 8], [9, 8]]
   };
 
+  // Metadata visual TV Arena (4 kandang melingkar, dadu tengah, dan label P1-P4)
+  const ARENA_THEME = {
+    title: "LUDO ARENA",
+    subtitle: "TV Arena • Dadu Tengah & Bidak Aktif",
+    centerDice: true,
+    ringBases: true,
+    playerLabels: ["P1", "P2", "P3", "P4"]
+  };
+
   function getTokenCoord(playerId, tokenIdx, pos) {
     const pid = Number(playerId) || 0;
     const tid = Math.max(0, Math.min(3, Number(tokenIdx) || 0));
@@ -98,7 +107,8 @@
       started: Boolean(started),
       turnNumber: 1,
       currentPlayerIndex: 0,
-      dice: 1,
+      dice: 6,
+      turnSecondsLeft: 14,
       hasRolledThisTurn: false,
       winnerId: null,
       lastMessage: started
@@ -187,6 +197,7 @@
     MAIN_TRACK,
     START_OFFSETS,
     HOME_STRETCHES,
+    ARENA_THEME,
     getTokenCoord,
     createGameState,
     handlePadAction
