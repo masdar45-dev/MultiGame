@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Nusantara Game Hub — Katalog Game</title>
+  <title>Nusantara Game Hub — Pilih Game</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -21,28 +21,23 @@
     body {
       font-family: 'Inter', system-ui, sans-serif;
       background:
-        radial-gradient(circle at 20% 0%, rgba(217, 119, 6, 0.16) 0%, transparent 42%),
-        radial-gradient(circle at 85% 15%, rgba(14, 165, 233, 0.15) 0%, transparent 45%),
-        linear-gradient(180deg, #07131d 0%, #040b12 100%);
+        radial-gradient(circle at 18% 0%, rgba(245, 158, 11, 0.16) 0%, transparent 42%),
+        radial-gradient(circle at 85% 12%, rgba(14, 165, 233, 0.15) 0%, transparent 45%),
+        linear-gradient(180deg, #07131d 0%, #030910 100%);
       color: #f8fafc;
     }
-    .game-card {
+    .game-tile {
       transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
     }
-    .game-card:hover {
-      transform: translateY(-4px);
-    }
-    .game-card.is-selected {
-      box-shadow: 0 0 0 2.5px #fbbf24, 0 20px 38px -12px rgba(251, 191, 36, 0.35);
+    .game-tile:hover {
+      transform: translateY(-5px);
+      box-shadow: 0 22px 42px -14px rgba(0, 0, 0, 0.75);
     }
   </style>
 </head>
 <body class="min-h-dvh w-full flex flex-col">
 
-  <!-- Toast -->
-  <div id="toast-container" class="fixed top-20 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none"></div>
-
-  <!-- Header Ringkas (Tanpa Panel Koneksi Pemain) -->
+  <!-- Header Ringkas (Tanpa Koneksi Pemain) -->
   <header class="sticky top-0 z-30 bg-[#07131d]/95 backdrop-blur-md border-b border-amber-500/20 px-4 py-3">
     <div class="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-3">
       <div class="flex items-center gap-3">
@@ -51,50 +46,53 @@
         </div>
         <div>
           <h1 class="text-base sm:text-lg font-black tracking-wide text-amber-300 leading-tight">NUSANTARA GAME HUB</h1>
-          <p class="text-[11px] text-slate-400">Pilih permainan untuk membuka papan & pad otomatis</p>
+          <p class="text-[11px] text-slate-400">Klik game untuk langsung membuka halaman permainannya</p>
         </div>
       </div>
 
-      <div class="flex flex-wrap items-center gap-2">
+      <div class="flex items-center gap-2">
         <div class="flex items-center gap-1.5 bg-slate-900 border border-slate-700 rounded-xl px-3 py-1.5">
           <span class="text-[10px] font-bold uppercase text-slate-400">ROOM:</span>
-          <input id="room-input" type="text" value="NUSA88" maxlength="10" oninput="handleRoomChange(this.value)" class="w-24 bg-transparent text-xs font-mono font-black text-amber-300 uppercase focus:outline-none" />
+          <input
+            id="room-input"
+            type="text"
+            value="NUSA88"
+            maxlength="10"
+            oninput="updateRoomLinks(this.value)"
+            class="w-24 bg-transparent text-xs font-mono font-black text-amber-300 uppercase focus:outline-none"
+          />
         </div>
-        <button type="button" onclick="toggleFullscreen()" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-700 border border-slate-700 text-white transition">⛶ Fullscreen</button>
+        <button
+          type="button"
+          onclick="toggleFullscreen()"
+          class="px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-700 border border-slate-700 text-white transition"
+        >
+          ⛶ Fullscreen
+        </button>
       </div>
     </div>
   </header>
 
-  <!-- Katalog Game Utama -->
+  <!-- Katalog Direct Link 5 Game -->
   <main class="flex-1 w-full max-w-6xl mx-auto p-4 sm:p-6 flex flex-col justify-between gap-6">
     <section class="space-y-4">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h2 class="text-sm sm:text-base font-black uppercase tracking-wider text-amber-200">Katalog Game</h2>
-          <p class="text-xs text-slate-400">Klik kartu untuk memilih, atau klik 2× / tekan tombol Buka Game untuk langsung masuk.</p>
+          <p class="text-xs text-slate-400">Setiap kartu langsung mengarah ke halaman <code class="text-amber-300">pages/*.html</code> sesuai room aktif.</p>
         </div>
-        <span id="selected-label" class="text-xs font-bold px-3 py-1 rounded-full bg-amber-500/15 text-amber-300 border border-amber-400/30">
-          Terpilih: Monopoli Nusantara
+        <span id="room-pill" class="text-xs font-mono font-bold px-3 py-1 rounded-full bg-amber-500/15 text-amber-300 border border-amber-400/30">
+          ROOM: NUSA88
         </span>
       </div>
 
       <div id="games-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4"></div>
     </section>
 
-    <!-- Footer Aksi Cepat -->
-    <section class="bg-[#0a1926]/90 border border-slate-700/70 rounded-2xl p-4 flex flex-col sm:flex-row items-center justify-between gap-3">
-      <div class="flex flex-wrap items-center gap-2.5 w-full sm:w-auto">
-        <button id="btn-open-game" type="button" onclick="openSelectedGame()" class="flex-1 sm:flex-initial px-6 py-3 rounded-xl bg-gradient-to-r from-amber-400 via-yellow-400 to-amber-500 hover:from-amber-300 hover:to-amber-400 text-slate-950 font-black text-xs sm:text-sm tracking-wide shadow-lg active:scale-[0.98] transition">
-          ▶ BUKA GAME TERPILIH
-        </button>
-        <a id="btn-open-pad" href="pad.html?game=monopoli&room=NUSA88" target="_blank" class="px-4 py-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs font-extrabold text-cyan-300 transition">
-          📱 Buka Pad HP ↗
-        </a>
-      </div>
-      <div id="route-info" class="text-[11px] font-mono text-slate-400 text-center sm:text-right">
-        ?game=monopoli&room=NUSA88
-      </div>
-    </section>
+    <footer class="bg-[#0a1926]/90 border border-slate-700/70 rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400">
+      <span>Struktur rute: <strong class="text-slate-200">pages/&lt;game&gt;.html?room=...</strong></span>
+      <span>Pad HP tiap game tersedia di <strong class="text-cyan-300">pads/&lt;game&gt;/pad.html</strong></span>
+    </footer>
   </main>
 
   <script>
@@ -102,138 +100,124 @@
       {
         id: "monopoli",
         name: "Monopoli Nusantara",
-        short: "MONOPOLI",
         tag: "PAPAN 40 PETAK",
         desc: "Jual beli kota, bangun rumah & hotel, jual aset 80%.",
         icon: "🏛️",
         bg: "from-amber-900/90 via-amber-950 to-slate-950",
         border: "border-amber-400/70",
-        padPath: (room) => `pad.html?game=monopoli&room=${encodeURIComponent(room)}`
+        btn: "bg-amber-400 hover:bg-amber-300 text-slate-950",
+        page: (room) => `pages/monopoli.html?room=${encodeURIComponent(room)}`,
+        pad: (room) => `pad.html?game=monopoli&room=${encodeURIComponent(room)}`
       },
       {
         id: "ludo",
         name: "Ludo Arena",
-        short: "LUDO ARENA",
         tag: "4 BIDAK • DADU 6",
         desc: "Balapan 4 bidak menuju garis finish dengan dadu tengah.",
         icon: "🎯",
         bg: "from-sky-800/90 via-blue-950 to-slate-950",
         border: "border-sky-400/60",
-        padPath: (room) => `pads/ludo/pad.html?game=ludo&room=${encodeURIComponent(room)}`
+        btn: "bg-sky-400 hover:bg-sky-300 text-slate-950",
+        page: (room) => `pages/ludo.html?room=${encodeURIComponent(room)}`,
+        pad: (room) => `pads/ludo/pad.html?room=${encodeURIComponent(room)}`
       },
       {
         id: "ular-tangga",
         name: "Ular Tangga",
-        short: "ULAR TANGGA",
         tag: "100 PETAK",
         desc: "Naik tangga pintas dan hindari ular di papan 10×10.",
         icon: "🐍",
         bg: "from-teal-800/90 via-emerald-950 to-slate-950",
         border: "border-emerald-400/60",
-        padPath: (room) => `pads/ular-tangga/pad.html?game=ular-tangga&room=${encodeURIComponent(room)}`
+        btn: "bg-emerald-400 hover:bg-emerald-300 text-slate-950",
+        page: (room) => `pages/ular-tangga.html?room=${encodeURIComponent(room)}`,
+        pad: (room) => `pads/ular-tangga/pad.html?room=${encodeURIComponent(room)}`
       },
       {
         id: "domino",
         name: "Domino Gaple",
-        short: "DOMINO GAPLE",
         tag: "BALAK 2–4 ORG",
         desc: "Susun rantai kartu domino mulai dari kartu tengah.",
         icon: "🁣",
         bg: "from-rose-900/90 via-red-950 to-slate-950",
         border: "border-rose-400/60",
-        padPath: (room) => `pads/domino/pad.html?game=domino&room=${encodeURIComponent(room)}`
+        btn: "bg-rose-400 hover:bg-rose-300 text-slate-950",
+        page: (room) => `pages/domino.html?room=${encodeURIComponent(room)}`,
+        pad: (room) => `pads/domino/pad.html?room=${encodeURIComponent(room)}`
       },
       {
         id: "uno",
         name: "UNO Party",
-        short: "UNO PARTY",
         tag: "KARTU AKSI",
-        desc: "Habiskan kartu di tangan, Skip, Reverse, +2 & teriak UNO!.",
+        desc: "Habiskan kartu di tangan, Skip, Reverse, +2 & UNO!.",
         icon: "🃏",
         bg: "from-orange-800/90 via-fuchsia-950 to-slate-950",
         border: "border-orange-400/60",
-        padPath: (room) => `pads/uno/pad.html?game=uno&room=${encodeURIComponent(room)}`
+        btn: "bg-orange-400 hover:bg-orange-300 text-slate-950",
+        page: (room) => `pages/uno.html?room=${encodeURIComponent(room)}`,
+        pad: (room) => `pads/uno/pad.html?room=${encodeURIComponent(room)}`
       }
     ];
 
     const params = new URLSearchParams(window.location.search);
-    let roomCode = (params.get("room") || "NUSA88").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 10) || "NUSA88";
-    let selectedGame = GAMES.some((g) => g.id === params.get("game")) ? params.get("game") : "monopoli";
-
-    function showToast(msg, type = "info") {
-      const wrap = document.getElementById("toast-container");
-      const el = document.createElement("div");
-      const cls = type === "warn" ? "bg-amber-950 border-amber-500/60 text-amber-200" : "bg-slate-900 border-slate-700 text-slate-100";
-      el.className = `px-4 py-2.5 rounded-2xl border shadow-xl text-xs font-bold ${cls}`;
-      el.textContent = msg;
-      wrap.appendChild(el);
-      setTimeout(() => { el.style.opacity = "0"; setTimeout(() => el.remove(), 250); }, 2000);
-    }
+    let roomCode = (params.get("room") || "NUSA88")
+      .toUpperCase()
+      .replace(/[^A-Z0-9]/g, "")
+      .slice(0, 10) || "NUSA88";
 
     function toggleFullscreen() {
       if (!document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => {});
       else document.exitFullscreen().catch(() => {});
     }
 
-    function handleRoomChange(val) {
-      roomCode = (val || "NUSA88").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 10) || "NUSA88";
-      document.getElementById("room-input").value = roomCode;
-      renderCards();
+    function updateRoomLinks(val) {
+      roomCode = (val || "NUSA88")
+        .toUpperCase()
+        .replace(/[^A-Z0-9]/g, "")
+        .slice(0, 10) || "NUSA88";
+
+      const input = document.getElementById("room-input");
+      if (input && input.value !== roomCode) input.value = roomCode;
+      document.getElementById("room-pill").textContent = `ROOM: ${roomCode}`;
+
+      GAMES.forEach((g) => {
+        const directLink = document.getElementById(`direct-${g.id}`);
+        const padLink = document.getElementById(`pad-${g.id}`);
+        if (directLink) directLink.href = g.page(roomCode);
+        if (padLink) padLink.href = g.pad(roomCode);
+      });
     }
 
-    function selectGame(id) {
-      selectedGame = id;
-      renderCards();
-    }
-
-    function openSelectedGame(id = selectedGame) {
-      const game = GAMES.find((g) => g.id === id) || GAMES[0];
-      const target = new URL(window.location.href);
-      target.searchParams.set("game", game.id);
-      target.searchParams.set("room", roomCode);
-      window.location.href = target.toString();
-    }
-
-    function renderCards() {
-      const current = GAMES.find((g) => g.id === selectedGame) || GAMES[0];
-      document.getElementById("selected-label").textContent = `Terpilih: ${current.name}`;
-      document.getElementById("btn-open-pad").href = current.padPath(roomCode);
-      document.getElementById("route-info").textContent = `?game=${current.id}&room=${roomCode}`;
-
+    function renderGames() {
       const grid = document.getElementById("games-grid");
-      grid.innerHTML = GAMES.map((g) => {
-        const isSel = g.id === selectedGame;
-        return `
-          <button
-            type="button"
-            onclick="selectGame('${g.id}')"
-            ondblclick="openSelectedGame('${g.id}')"
-            class="game-card text-left rounded-3xl bg-gradient-to-b ${g.bg} border ${g.border} ${isSel ? "is-selected scale-[1.02]" : "opacity-90 hover:opacity-100"} p-5 min-h-[280px] flex flex-col justify-between"
-          >
-            <div class="flex items-center justify-between w-full">
-              <span class="text-[10px] font-black uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-black/45 text-amber-200 border border-white/15">${g.tag}</span>
-              <span class="text-sm">${isSel ? "👑" : ""}</span>
-            </div>
+      grid.innerHTML = GAMES.map((g) => `
+        <div class="game-tile rounded-3xl bg-gradient-to-b ${g.bg} border ${g.border} p-5 min-h-[300px] flex flex-col justify-between">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-[10px] font-black uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-black/45 text-amber-200 border border-white/15">${g.tag}</span>
+          </div>
 
-            <div class="my-auto flex flex-col items-center text-center py-4">
-              <div class="w-16 h-16 rounded-2xl bg-black/35 border border-white/20 flex items-center justify-center text-4xl shadow-lg mb-3">${g.icon}</div>
-              <div class="text-base font-black tracking-wide text-white">${g.short}</div>
-              <p class="text-[11px] text-slate-200/85 mt-1.5 leading-relaxed">${g.desc}</p>
-            </div>
+          <a href="${g.page(roomCode)}" id="direct-${g.id}" class="my-auto flex flex-col items-center text-center py-4 group">
+            <div class="w-16 h-16 rounded-2xl bg-black/35 border border-white/20 flex items-center justify-center text-4xl shadow-lg mb-3 group-hover:scale-105 transition">${g.icon}</div>
+            <div class="text-base font-black tracking-wide text-white">${g.name}</div>
+            <p class="text-[11px] text-slate-200/85 mt-1.5 leading-relaxed">${g.desc}</p>
+          </a>
 
-            <div class="w-full text-center">
-              <span class="inline-block w-full py-2 rounded-xl text-[11px] font-black ${isSel ? "bg-amber-400 text-slate-950" : "bg-black/45 text-slate-200 border border-white/15"}">
-                ${isSel ? "SIAP DIBUKA" : "PILIH GAME"}
-              </span>
-            </div>
-          </button>
-        `;
-      }).join("");
+          <div class="space-y-2">
+            <a href="${g.page(roomCode)}" class="block w-full text-center py-2.5 rounded-xl text-xs font-black ${g.btn} transition">
+              ▶ Mainkan Sekarang
+            </a>
+            <a href="${g.pad(roomCode)}" id="pad-${g.id}" target="_blank" class="block w-full text-center py-1.5 rounded-xl text-[11px] font-bold bg-black/40 hover:bg-black/60 text-cyan-200 border border-white/15 transition">
+              📱 Buka Pad HP ↗
+            </a>
+          </div>
+        </div>
+      `).join("");
     }
 
     document.addEventListener("DOMContentLoaded", () => {
       document.getElementById("room-input").value = roomCode;
-      renderCards();
+      renderGames();
+      updateRoomLinks(roomCode);
     });
   </script>
 </body>
