@@ -54,7 +54,8 @@
       };
     });
 
-    const starterTile = deck.pop() || { id: "6-6", left: 6, right: 6 };
+    const starterTile = deck.pop() || { id: "6-6", left: 6, right: 6, isStarter: true };
+    starterTile.isStarter = true;
 
     return {
       gameId: "domino",
@@ -64,11 +65,13 @@
       currentPlayerIndex: 0,
       boardLeftEnd: starterTile.left,
       boardRightEnd: starterTile.right,
+      starterTile,
+      centerIndex: 0,
       chain: [starterTile],
       boneyard: deck,
       winnerId: null,
       lastMessage: started
-        ? `Domino dimulai! Ujung papan [${starterTile.left}|${starterTile.right}].`
+        ? `Domino dimulai! Kartu awal [${starterTile.left}|${starterTile.right}] di tengah.`
         : "Menunggu mulai Domino.",
       players,
       logs: [{ time: nowTime(), text: `Room Domino ${roomCode} siap.` }]
@@ -90,6 +93,7 @@
       const placed = tile.right === state.boardLeftEnd ? tile : { id: tile.id, left: tile.right, right: tile.left };
       state.boardLeftEnd = placed.left;
       state.chain.unshift(placed);
+      state.centerIndex = (state.centerIndex || 0) + 1;
     } else if (matchRight) {
       const placed = tile.left === state.boardRightEnd ? tile : { id: tile.id, left: tile.right, right: tile.left };
       state.boardRightEnd = placed.right;
@@ -98,6 +102,7 @@
       const placed = tile.right === state.boardLeftEnd ? tile : { id: tile.id, left: tile.right, right: tile.left };
       state.boardLeftEnd = placed.left;
       state.chain.unshift(placed);
+      state.centerIndex = (state.centerIndex || 0) + 1;
     }
 
     const msg = `🁣 ${player.name} memasang [${tile.left}|${tile.right}].`;
