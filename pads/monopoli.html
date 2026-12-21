@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="id">
 <head>
@@ -6,7 +5,6 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Pad HP — Monopoli Nusantara</title>
   <script src="https://cdn.tailwindcss.com"></script>
-  <script src="/game.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
@@ -47,7 +45,7 @@
       overflow: hidden;
     }
     .pad-board-grid .tile-cell {
-      border: 0.5px solid #475569;
+      border: 1px solid #475569;
       background: #ffffff;
       color: #0f172a;
       position: relative;
@@ -64,84 +62,30 @@
       animation: padTokenHop 0.5s ease-in-out infinite;
     }
 
-    /* Perkecil teks & badge papan mini di Pad HP agar tidak melewati kotak petak */
-    .pad-board-grid .tile-cell {
-      border-width: 1px;
-    }
-    .pad-board-grid .tile-cell > div:nth-child(1) {
-      height: 7px !important;
-    }
-    .pad-board-grid .tile-cell > div:nth-child(1) span {
-      font-size: 5px !important;
-    }
-    .pad-board-grid .tile-cell > div:nth-child(2) {
-      padding: 0 1px !important;
-      line-height: 1 !important;
-    }
-    .pad-board-grid .tile-cell > div:nth-child(2) span:first-child {
-      font-size: 6px !important;
-      margin-bottom: 0 !important;
-    }
+    .pad-board-grid .tile-cell > div:nth-child(1) { height: 7px !important; }
+    .pad-board-grid .tile-cell > div:nth-child(1) span { font-size: 5px !important; }
+    .pad-board-grid .tile-cell > div:nth-child(2) { padding: 0 1px !important; line-height: 1 !important; }
+    .pad-board-grid .tile-cell > div:nth-child(2) span:first-child { font-size: 6px !important; margin-bottom: 0 !important; }
     .pad-board-grid .tile-cell > div:nth-child(2) span:nth-child(2) {
-      font-size: 5.5px !important;
-      line-height: 1.05 !important;
-      -webkit-line-clamp: 1 !important;
-      display: -webkit-box;
-      -webkit-box-orient: vertical;
-      overflow: hidden;
+      font-size: 5.5px !important; line-height: 1.05 !important; -webkit-line-clamp: 1 !important;
+      display: -webkit-box; -webkit-box-orient: vertical; overflow: hidden;
     }
-    .pad-board-grid .tile-cell > div:nth-child(2) span:nth-child(3) {
-      font-size: 5px !important;
-      margin-top: 0 !important;
-    }
-    .pad-board-grid .tile-cell > div:nth-child(3) {
-      height: 6px !important;
-    }
+    .pad-board-grid .tile-cell > div:nth-child(2) span:nth-child(3) { font-size: 5px !important; margin-top: 0 !important; }
+    .pad-board-grid .tile-cell > div:nth-child(3) { height: 6px !important; }
     .pad-board-grid .tile-cell .owner-badge {
-      position: absolute;
-      top: 7px;
-      right: 1px;
-      z-index: 15;
-      font-size: 5.5px;
-      font-weight: 900;
-      line-height: 1;
-      padding: 1px 2px;
-      border-radius: 3px;
-      color: #ffffff;
-      border: 0.5px solid rgba(255, 255, 255, 0.85);
-      pointer-events: none;
+      position: absolute; top: 7px; right: 1px; z-index: 15; font-size: 5.5px; font-weight: 900;
+      line-height: 1; padding: 1px 2px; border-radius: 3px; color: #ffffff;
+      border: 0.5px solid rgba(255, 255, 255, 0.85); pointer-events: none;
     }
-    .pad-board-grid .board-center {
-      padding: 0.25rem !important;
-    }
-    .pad-board-grid .board-center > div:first-child {
-      font-size: 7px !important;
-      gap: 2px;
-    }
-    .pad-board-grid .board-center > div:first-child span {
-      font-size: 6.5px !important;
-      padding: 1px 4px !important;
-    }
-    .pad-board-grid .board-center > div:nth-child(2) > div:first-child {
-      font-size: 8px !important;
-      margin-bottom: 2px !important;
-    }
+    .pad-board-grid .board-center { padding: 0.25rem !important; }
+    .pad-board-grid .board-center > div:first-child { font-size: 7px !important; gap: 2px; }
+    .pad-board-grid .board-center > div:first-child span { font-size: 6.5px !important; padding: 1px 4px !important; }
+    .pad-board-grid .board-center > div:nth-child(2) > div:first-child { font-size: 8px !important; margin-bottom: 2px !important; }
     .pad-board-grid .board-center > div:nth-child(2) > div:nth-child(2) > div {
-      width: 24px !important;
-      height: 24px !important;
-      font-size: 12px !important;
-      border-radius: 6px !important;
+      width: 24px !important; height: 24px !important; font-size: 12px !important; border-radius: 6px !important;
     }
-    .pad-board-grid .board-center p {
-      font-size: 6.5px !important;
-      line-height: 1.15 !important;
-      padding: 2px 4px !important;
-      margin-top: 4px !important;
-    }
-    .pad-board-grid .board-center > div:last-child {
-      font-size: 6px !important;
-      line-height: 1.1 !important;
-    }
+    .pad-board-grid .board-center p { font-size: 6.5px !important; line-height: 1.15 !important; padding: 2px 4px !important; margin-top: 4px !important; }
+    .pad-board-grid .board-center > div:last-child { font-size: 6px !important; line-height: 1.1 !important; }
   </style>
 </head>
 <body class="min-h-dvh w-full flex flex-col bg-slate-950 text-slate-100 select-none">
@@ -151,7 +95,7 @@
   <header class="w-full px-3 sm:px-4 py-3 bg-slate-900/90 border-b border-slate-800 flex items-center justify-between gap-2">
     <div class="flex items-center gap-2 min-w-0">
       <span id="ws-dot" class="w-2.5 h-2.5 rounded-full bg-amber-400 shrink-0"></span>
-      <span class="font-extrabold text-sm sm:text-base tracking-tight text-white truncate">PAD MONOPOLI</span>
+      <span id="pad-header-title" class="font-extrabold text-sm sm:text-base tracking-tight text-white truncate">PAD MONOPOLI</span>
       <span id="ws-status-text" class="text-[11px] text-slate-400 hidden sm:inline">Belum Terhubung</span>
     </div>
 
@@ -171,7 +115,6 @@
       <div id="pad-board-grid" class="pad-board-grid"></div>
     </section>
 
-    <!-- Tombol Lempar Dadu & Akhiri Giliran -->
     <section class="grid grid-cols-2 gap-2.5">
       <button id="btn-roll" type="button" onclick="sendAction('ROLL_DICE')" class="py-4 px-4 rounded-2xl font-black text-sm sm:text-base tracking-wide bg-gradient-to-r from-emerald-400 to-teal-500 hover:from-emerald-300 hover:to-teal-400 disabled:opacity-35 disabled:cursor-not-allowed text-slate-950 shadow-xl active:scale-[0.98] transition flex items-center justify-center gap-2">
         <span class="text-xl">🎲</span><span>LEMPAR DADU</span>
@@ -181,7 +124,6 @@
       </button>
     </section>
 
-    <!-- Walkie-Talkie PTT (Max 5 Detik, Auto-Mute Pemain Lain) -->
     <section class="bg-slate-900/90 border border-cyan-700/40 rounded-2xl p-3 flex items-center justify-between gap-3">
       <div class="min-w-0">
         <div class="flex items-center gap-2">
@@ -204,7 +146,6 @@
       </button>
     </section>
 
-    <!-- Pilihan Slot HP 1-4 -->
     <section class="bg-slate-900/80 border border-slate-800 rounded-2xl p-3">
       <div class="flex items-center justify-between mb-2">
         <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Pilih Slot HP (1–4 Pemain)</span>
@@ -251,46 +192,57 @@
       { id: 3, name: "HP 4 (Hijau)", colorHex: "#10b981", badge: "HP 4" }
     ];
 
-    const Game = window.MonopolyGame || {
-      TILES: [{ id: 0, name: "START", type: "start", group: "START", color: "#10b981", price: 0, rent: 0, desc: "" }],
-      PLAYER_COLORS: DEFAULT_SLOTS,
-      HOUSE_COST: 100000,
-      HOTEL_COST: 200000,
-      formatRupiah: (n) => "Rp " + Number(n || 0).toLocaleString("id-ID"),
-      getTileRent: (t) => (t && t.rent) || 0,
-      getAssetBankBuybackValue: (t) => Math.round(((t && t.price) || 0) * 0.8),
-      formatBuildingLabel: () => "0 Rumah",
-      createGameState: (count, names, roomCode, started) => ({
-        roomCode,
-        started: Boolean(started),
-        turnNumber: 1,
-        currentPlayerIndex: 0,
-        dice: [1, 1],
-        isRolling: false,
-        isMoving: false,
-        hasRolledThisTurn: false,
-        lastCardMessage: "Menunggu koneksi...",
-        ownership: {},
-        players: (names || []).slice(0, count).map((name, i) => ({
-          id: i,
-          name,
-          badge: `HP ${i + 1}`,
-          colorHex: DEFAULT_SLOTS[i]?.colorHex || "#10b981",
-          money: 1500000,
-          position: 0,
-          bankrupt: false,
-          lapsCompleted: 0,
-          boughtInLap: -1,
-          builtInLap: -1
-        })),
-        logs: []
-      }),
-      renderBoardToGrid: () => {}
-    };
+    function createFallbackGame() {
+      return {
+        TILES: [{ id: 0, name: "START", type: "start", group: "START", color: "#10b981", price: 0, rent: 0, desc: "" }],
+        PLAYER_COLORS: DEFAULT_SLOTS,
+        HOUSE_COST: 100000,
+        HOTEL_COST: 200000,
+        formatRupiah: (n) => "Rp " + Number(n || 0).toLocaleString("id-ID"),
+        getTileRent: (t) => (t && t.rent) || 0,
+        getAssetBankBuybackValue: (t) => Math.round(((t && t.price) || 0) * 0.8),
+        formatBuildingLabel: () => "0 Rumah",
+        createGameState: (count, names, roomCode, started, gameId = "default") => ({
+          roomCode,
+          gameId,
+          started: Boolean(started),
+          turnNumber: 1,
+          currentPlayerIndex: 0,
+          dice: [1, 1],
+          isRolling: false,
+          isMoving: false,
+          hasRolledThisTurn: false,
+          lastCardMessage: "Menunggu koneksi...",
+          ownership: {},
+          players: (names || []).slice(0, count).map((name, i) => ({
+            id: i,
+            name,
+            badge: `HP ${i + 1}`,
+            colorHex: DEFAULT_SLOTS[i]?.colorHex || "#10b981",
+            money: 1500000,
+            position: 0,
+            bankrupt: false,
+            lapsCompleted: 0,
+            boughtInLap: -1,
+            builtInLap: -1
+          })),
+          logs: []
+        }),
+        renderBoardToGrid: (gridEl) => {
+          if (gridEl) {
+            gridEl.innerHTML = `<div class="board-center"><div class="text-[9px] font-bold text-slate-700 text-center">Menunggu core game...</div></div>`;
+          }
+        }
+      };
+    }
+
+    let Game = createFallbackGame();
+    let loadedCoreUrl = null;
 
     const PTT_MAX_MS = 5000;
     const urlParams = new URLSearchParams(window.location.search);
     let roomCode = (urlParams.get("room") || "NUSA88").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 10) || "NUSA88";
+    let activeGameId = (urlParams.get("game") || "").toLowerCase().replace(/[^a-z0-9-_]/g, "");
     let selectedSlot = Math.max(0, Math.min(3, Number(urlParams.get("slot") || 0)));
     let gameState = null;
     let connectedPlayersCount = 0;
@@ -298,7 +250,6 @@
     let reconnectTimer = null;
     let isConnected = false;
 
-    // State PTT (Push-to-Talk)
     let voiceLock = null;
     let isRequestingPtt = false;
     let isRecordingPtt = false;
@@ -309,6 +260,48 @@
     let pttMaxTimer = null;
     let pttCountdownInterval = null;
     let activeAudioEl = null;
+
+    async function loadPadCore(gameId) {
+      try {
+        const q = gameId ? `?game=${encodeURIComponent(gameId)}` : "";
+        const res = await fetch(`/api/game-assets${q}`, { cache: "no-store" });
+        const assets = await res.json();
+        if (assets && assets.gameId) {
+          activeGameId = assets.gameId;
+          const titleEl = document.getElementById("pad-header-title");
+          if (titleEl && assets.name) titleEl.textContent = `PAD ${assets.name.toUpperCase()}`;
+        }
+
+        const coreUrl = assets && assets.coreUrl ? assets.coreUrl : null;
+        if (!coreUrl) {
+          Game = window.ActiveGame || window.MonopolyGame || createFallbackGame();
+          return;
+        }
+        if (loadedCoreUrl === coreUrl && (window.ActiveGame || window.MonopolyGame)) {
+          Game = window.ActiveGame || window.MonopolyGame;
+          return;
+        }
+
+        document.querySelectorAll("script[data-pad-core='1']").forEach((el) => el.remove());
+        await new Promise((resolve) => {
+          const s = document.createElement("script");
+          s.src = `${coreUrl}?t=${Date.now()}`;
+          s.dataset.padCore = "1";
+          s.onload = () => {
+            loadedCoreUrl = coreUrl;
+            Game = window.ActiveGame || window.MonopolyGame || createFallbackGame();
+            resolve();
+          };
+          s.onerror = () => {
+            Game = window.ActiveGame || window.MonopolyGame || createFallbackGame();
+            resolve();
+          };
+          document.head.appendChild(s);
+        });
+      } catch (e) {
+        Game = window.ActiveGame || window.MonopolyGame || createFallbackGame();
+      }
+    }
 
     function toggleFullscreen() {
       if (!document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => {});
@@ -532,11 +525,11 @@
           isConnected = true;
           if (dot) dot.className = "w-2.5 h-2.5 rounded-full bg-emerald-400 shrink-0";
           if (statusText) statusText.textContent = "Pad Terhubung";
-          ws.send(JSON.stringify({ event: "JOIN_ROOM", roomCode, role: "pad", slotIndex: selectedSlot }));
+          ws.send(JSON.stringify({ event: "JOIN_ROOM", roomCode, role: "pad", slotIndex: selectedSlot, gameId: activeGameId || null }));
           renderPad();
           renderPttUi();
         };
-        ws.onmessage = (event) => {
+        ws.onmessage = async (event) => {
           try {
             const msg = JSON.parse(event.data);
             if (msg.roomCode !== roomCode) return;
@@ -545,6 +538,22 @@
               connectedPlayersCount = msg.connectedSlots.length;
             }
             if (msg.voiceLock !== undefined) voiceLock = msg.voiceLock;
+
+            if (msg.event === "GAME_CHANGED" && msg.gameId) {
+              const targetPad = msg.assets && msg.assets.padUrl;
+              const currentPath = window.location.pathname;
+              if (targetPad && targetPad !== currentPath) {
+                const nextUrl = `${targetPad}?room=${encodeURIComponent(roomCode)}&slot=${selectedSlot}&game=${encodeURIComponent(msg.gameId)}&autoconnect=1`;
+                window.location.replace(nextUrl);
+                return;
+              }
+              await loadPadCore(msg.gameId);
+              if (msg.state) gameState = msg.state;
+              renderPad();
+              renderPttUi();
+              if (msg.toast) showToast(msg.toast.message, msg.toast.type || "info");
+              return;
+            }
 
             if (msg.event === "VOICE_LOCKED") {
               voiceLock = { locked: true, slotIndex: msg.speakerSlot, speakerName: msg.speakerName, expiresAt: msg.expiresAt };
@@ -573,7 +582,12 @@
               return;
             }
 
-            if (msg.state) gameState = msg.state;
+            if (msg.state) {
+              if (msg.state.gameId && msg.state.gameId !== activeGameId) {
+                await loadPadCore(msg.state.gameId);
+              }
+              gameState = msg.state;
+            }
             renderPad();
             renderPttUi();
             if (msg.toast) showToast(msg.toast.message, msg.toast.type || "info");
@@ -666,7 +680,7 @@
         btn.onclick = () => {
           selectedSlot = idx;
           if (ws && ws.readyState === WebSocket.OPEN) {
-            ws.send(JSON.stringify({ event: "JOIN_ROOM", roomCode, role: "pad", slotIndex: selectedSlot }));
+            ws.send(JSON.stringify({ event: "JOIN_ROOM", roomCode, role: "pad", slotIndex: selectedSlot, gameId: activeGameId || null }));
           }
           renderPad();
           renderPttUi();
@@ -748,10 +762,12 @@
       if (boardRoundEl) boardRoundEl.textContent = `RONDE #${(gameState && gameState.turnNumber) || 1}`;
       if (boardGridEl && typeof Game.renderBoardToGrid === "function") {
         try {
-          const boardState = gameState || Game.createGameState(4, DEFAULT_SLOTS.map((c) => c.name), roomCode, false);
+          const boardState = gameState || Game.createGameState(4, DEFAULT_SLOTS.map((c) => c.name), roomCode, false, activeGameId || "monopoli");
           Game.renderBoardToGrid(boardGridEl, boardState, player.position, null);
           decoratePadBoardOwnership(boardGridEl, boardState);
-        } catch (err) {}
+        } catch (err) {
+          boardGridEl.innerHTML = `<div class="board-center"><div class="text-[9px] font-bold text-rose-700 text-center">Gagal merender papan</div></div>`;
+        }
       }
 
       const ctxEl = document.getElementById("context-box");
@@ -818,8 +834,9 @@
       }
     }
 
-    window.addEventListener("DOMContentLoaded", () => {
+    window.addEventListener("DOMContentLoaded", async () => {
       document.getElementById("room-input").value = roomCode;
+      await loadPadCore(activeGameId);
       renderPad();
       renderPttUi();
       if (urlParams.get("autoconnect") === "1") connectRelay();
