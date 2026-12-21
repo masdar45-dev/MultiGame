@@ -112,8 +112,8 @@
         room: roomCode,
         game: gameId
       });
-      // Jika server menyediakan boardUrl khusus, pakai itu; jika tidak, arahkan ke /boards/<gameId>.html
-      const base = assets.boardUrl || `/boards/${encodeURIComponent(gameId)}.html`;
+      // Gunakan boardUrl jika ada; jika tidak, fallback ke padUrl atau /pad.html agar tidak 404
+      const base = assets.boardUrl || assets.padUrl || "/pad.html";
       return `${base}?${params.toString()}`;
     }
 
