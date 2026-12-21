@@ -17,6 +17,24 @@
     body { font-family: 'Inter', system-ui, sans-serif; background-color: #020617; color: #f8fafc; touch-action: manipulation; }
     ::-webkit-scrollbar { width: 5px; height: 5px; }
     ::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.35); border-radius: 9999px; }
+
+    /* Papan jarak jauh versi ringkas di HP */
+    .pad-gaple-board {
+      width: 100%;
+      background: #cfe8d5;
+      border: 2px solid #78350f;
+      border-radius: 14px;
+      overflow: hidden;
+    }
+    .pad-gaple-board > div {
+      padding: 0.55rem !important;
+      gap: 0.45rem !important;
+    }
+    .pad-gaple-board .min-h-\[150px\] {
+      min-height: 105px !important;
+      padding: 0.65rem !important;
+      gap: 0.35rem !important;
+    }
   </style>
 </head>
 <body class="min-h-dvh w-full flex flex-col bg-slate-950 text-slate-100 select-none">
@@ -38,6 +56,15 @@
   </header>
 
   <main class="flex-1 w-full max-w-xl mx-auto p-3 sm:p-4 flex flex-col gap-3.5">
+    <!-- Papan Jarak Jauh (Sinkron dengan Dashboard) -->
+    <section class="bg-slate-900/85 border border-amber-800/40 rounded-2xl p-2.5 shadow-lg">
+      <div class="flex items-center justify-between mb-1.5 px-1">
+        <span class="text-[10px] font-black uppercase tracking-wider text-amber-300">Papan Online (Mode Jarak Jauh)</span>
+        <span id="pad-round-badge" class="text-[10px] font-bold text-slate-400">RONDE #1</span>
+      </div>
+      <div id="pad-gaple-board" class="pad-gaple-board"></div>
+    </section>
+
     <!-- Status Meja Gaple -->
     <section class="bg-slate-900/85 border border-emerald-700/40 rounded-2xl p-3 flex items-center justify-between gap-2">
       <div>
@@ -449,6 +476,16 @@
       document.getElementById("lobby-count-badge").textContent = `${connectedPlayersCount}/4 HP Terhubung`;
       document.getElementById("btn-start-game").disabled = !(isConnected && connectedPlayersCount >= 2);
 
+      const roundBadge = document.getElementById("pad-round-badge");
+      if (roundBadge) roundBadge.textContent = `RONDE #${(gameState && (gameState.roundNumber || gameState.turnNumber)) || 1}`;
+
+      const boardEl = document.getElementById("pad-gaple-board");
+      const Core = window.GapleGame || window.ActiveGame;
+      if (boardEl && Core && typeof Core.renderBoardToGrid === "function") {
+        const previewState = gameState || Core.createGameState(4, DEFAULT_SLOTS.map((p) => p.name), roomCode, false, "gaple");
+        Core.renderBoardToGrid(boardEl, previewState);
+      }
+
       const playersList = (gameState && Array.isArray(gameState.players)) ? gameState.players : DEFAULT_SLOTS;
       const cur = playersList[gameState ? gameState.currentPlayerIndex : 0];
       document.getElementById("active-turn-indicator").textContent = isStarted && cur ? `Giliran: ${cur.name}` : "Menunggu Mulai";
@@ -476,7 +513,6 @@
         return;
       }
 
-      const Core = window.GapleGame;
       hand.forEach((tile) => {
         const playable = isMyTurn && (!Core || Core.canPlayTile(tile, gameState.leftEnd, gameState.rightEnd));
         const card = document.createElement("div");
