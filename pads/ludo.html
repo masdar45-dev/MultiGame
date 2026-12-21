@@ -57,6 +57,22 @@
       <div id="pad-ludo-board" class="pad-ludo-board"></div>
     </section>
 
+    <!-- Panel Dadu Aktif -->
+    <section class="bg-slate-900/90 border border-amber-500/40 rounded-2xl p-3 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-3 min-w-0">
+        <div id="dice-face-box" class="w-14 h-14 rounded-2xl bg-white text-slate-950 border-2 border-amber-400 shadow-lg flex flex-col items-center justify-center shrink-0">
+          <span id="dice-face-pip" class="text-2xl font-black leading-none">-</span>
+          <span class="text-[9px] font-extrabold uppercase tracking-wider text-slate-500">DADU</span>
+        </div>
+        <div class="min-w-0">
+          <div class="text-[10px] font-black uppercase tracking-wider text-amber-300">Status Lemparan Dadu</div>
+          <div id="dice-status-text" class="text-xs sm:text-sm font-extrabold text-white truncate">Menunggu lemparan dadu</div>
+          <div id="dice-streak-text" class="text-[11px] text-slate-400 truncate">Angka 6 beruntun: 0/3</div>
+        </div>
+      </div>
+      <span id="dice-pill-badge" class="px-2.5 py-1 rounded-full text-[10px] font-black bg-slate-800 text-slate-300 border border-slate-700 shrink-0">STANDBY</span>
+    </section>
+
     <!-- Dadu & Kontrol -->
     <section class="grid grid-cols-3 gap-2">
       <button id="btn-roll" type="button" onclick="sendAction('ROLL_DICE')" class="py-3.5 px-2 rounded-xl font-black text-xs bg-gradient-to-r from-emerald-400 to-teal-500 disabled:opacity-35 text-slate-950 transition flex items-center justify-center gap-1.5">
@@ -508,7 +524,32 @@
       renderSlotButtons(playersList, isStarted);
 
       const diceVal = (gameState && gameState.diceValue) || (gameState && gameState.dice && gameState.dice[0]) || 1;
-      document.getElementById("dice-badge").textContent = isStarted && gameState.hasRolledThisTurn ? `DADU ${diceVal}` : "LEMPAR";
+      const hasRolled = Boolean(isStarted && gameState && gameState.hasRolledThisTurn && gameState.diceValue);
+      document.getElementById("dice-badge").textContent = hasRolled ? `DADU ${diceVal}` : "LEMPAR";
+
+      const dicePipEl = document.getElementById("dice-face-pip");
+      const diceStatusEl = document.getElementById("dice-status-text");
+      const diceStreakEl = document.getElementById("dice-streak-text");
+      const dicePillEl = document.getElementById("dice-pill-badge");
+      if (dicePipEl && diceStatusEl && diceStreakEl && dicePillEl) {
+        const pipIcons = ["", "⚀", "⚁", "⚂", "⚃", "⚄", "⚅"];
+        const streak = Number(gameState?.consecutiveSixes || 0);
+        dicePipEl.textContent = hasRolled ? `${pipIcons[diceVal] || diceVal}` : "🎲";
+        diceStatusEl.textContent = !isStarted
+          ? "Menunggu game dimulai"
+          : hasRolled
+          ? `Hasil dadu: ${diceVal} ${diceVal === 6 ? "(Bisa keluar kandang / bonus!)" : ""}`
+          : `Giliran ${cur ? cur.name : "-"} melempar dadu`;
+        diceStreakEl.textContent = `Angka 6 beruntun: ${streak}/3`;
+        dicePillEl.textContent = !isStarted ? "STANDBY" : hasRolled ? `NILAI ${diceVal}` : "SIAP LEMPAR";
+        dicePillEl.className = `px-2.5 py-1 rounded-full text-[10px] font-black border shrink-0 ${
+          !isStarted
+            ? "bg-slate-800 text-slate-300 border-slate-700"
+            : hasRolled
+            ? "bg-emerald-500/20 text-emerald-300 border-emerald-400/50"
+            : "bg-amber-500/20 text-amber-300 border-amber-400/50"
+        }`;
+      }
 
       const me = playersList[selectedSlot] || playersList[0];
       const isMyTurn = isStarted && gameState.currentPlayerIndex === selectedSlot && !gameState.roundOver;
