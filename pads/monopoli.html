@@ -54,16 +54,6 @@
       justify-content: space-between;
       overflow: hidden;
     }
-    .pad-board-grid .tile-cell > div:nth-child(1) { height: 7px !important; }
-    .pad-board-grid .tile-cell > div:nth-child(1) span { font-size: 5px !important; }
-    .pad-board-grid .tile-cell > div:nth-child(2) { padding: 0 1px !important; line-height: 1 !important; }
-    .pad-board-grid .tile-cell > div:nth-child(2) span:first-child { font-size: 6px !important; margin-bottom: 0 !important; }
-    .pad-board-grid .tile-cell > div:nth-child(2) span:nth-child(2) {
-      font-size: 5.5px !important; line-height: 1.05 !important; -webkit-line-clamp: 1 !important;
-      display: -webkit-box; -webkit-box-orient: vertical; overflow: hidden;
-    }
-    .pad-board-grid .tile-cell > div:nth-child(2) span:nth-child(3) { font-size: 5px !important; margin-top: 0 !important; }
-    .pad-board-grid .tile-cell > div:nth-child(3) { height: 6px !important; }
     .pad-board-grid .tile-cell .owner-badge {
       position: absolute; top: 7px; right: 1px; z-index: 15; font-size: 5.5px; font-weight: 900;
       line-height: 1; padding: 1px 2px; border-radius: 3px; color: #ffffff;
@@ -143,7 +133,7 @@
         <span class="text-[11px] font-extrabold uppercase tracking-wider text-emerald-300">Mulai Monopoli</span>
         <span id="lobby-count-badge" class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-slate-800 text-slate-300">0/4 HP Terhubung</span>
       </div>
-      <p id="start-gate-desc" class="text-xs text-slate-300 leading-relaxed">Hubungkan Pad ke room terlebih dahulu. Setelah minimal 2–4 pemain terhubung, tekan <strong>MULAI GAME</strong>.</p>
+      <p id="start-gate-desc" class="text-xs text-slate-300 leading-relaxed">Hubungkan Pad ke room terlebih dahulu, lalu tekan <strong>MULAI GAME</strong>.</p>
       <div class="flex items-center gap-2">
         <select id="player-count-select" class="px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs font-bold text-white">
           <option value="2">2 Pemain</option>
@@ -409,6 +399,9 @@
 
           if (msg.state && (!msg.state.gameId || msg.state.gameId === "monopoli")) {
             gameState = msg.state;
+            if (Array.isArray(gameState.players) && selectedSlot >= gameState.players.length) {
+              selectedSlot = 0;
+            }
           }
           renderPad();
           renderPttUi();
@@ -443,11 +436,10 @@
     function handleStartGame() {
       const count = Math.max(2, Math.min(4, Number(document.getElementById("player-count-select").value) || 4));
       if (!isConnected || !ws || ws.readyState !== WebSocket.OPEN) { showToast("Hubungkan Pad dulu.", "warn"); return; }
-      const effectiveCount = Math.max(connectedPlayersCount, 2);
       ws.send(JSON.stringify({
         event: "GAME_ACTION",
         roomCode,
-        action: { type: "START_GAME", slotIndex: selectedSlot, playerCount: Math.min(effectiveCount, count) }
+        action: { type: "START_GAME", slotIndex: selectedSlot, playerCount: count }
       }));
     }
 
@@ -519,6 +511,7 @@
       const displayCount = Math.max(connectedPlayersCount, isConnected ? 1 : 0);
       document.getElementById("lobby-count-badge").textContent = `${displayCount}/4 HP Terhubung`;
       document.getElementById("btn-start-game").disabled = !isConnected;
+
       const playersList = (gameState && Array.isArray(gameState.players) && gameState.players.length > 0)
         ? gameState.players
         : DEFAULT_SLOTS.map((c, idx) => ({ id: idx, name: c.name, colorHex: c.colorHex, money: 1500000, position: 0, bankrupt: false }));
@@ -565,6 +558,7 @@
       const prop = isStarted ? gameState.ownership?.[tile.id] : null;
       const currentLap = Number(player.lapsCompleted || 0);
       const alreadyBoughtThisLap = Number(player.boughtInLap ?? -1) === currentLap;
+      const alreadyBuiltThisLap = Number(player.builtInLap ?? -1) === currentLap;
       const tileType = String(tile.type || "").toLowerCase();
       const isBuyableTile = isStarted && (tileType === "property" || tileType === "station");
 
@@ -576,6 +570,17 @@
             <div class="text-sm font-extrabold text-white truncate">${tile.name} • ${Game.formatRupiah(tile.price)}</div>
           </div>
           <button type="button" onclick="sendAction('BUY_TILE', { tileId: ${tile.id} })" ${!canBuy ? "disabled" : ""} class="px-4 py-3 rounded-xl text-xs font-black bg-amber-400 hover:bg-amber-300 disabled:opacity-35 text-slate-950 shrink-0">BELI</button>
+        `;
+      } else if (tileType === "property" && prop && prop.ownerId === player.id && !prop.hotel) {
+        const cost = (prop.houses || 0) < 4 ? Game.HOUSE_COST : Game.HOTEL_COST;
+        const label = (prop.houses || 0) < 4 ? "BANGUN RUMAH" : "BANGUN HOTEL";
+        const canBuild = isMyTurn && !alreadyBuiltThisLap && player.money >= cost;
+        ctxEl.innerHTML = `
+          <div class="min-w-0">
+            <div class="text-[11px] font-bold uppercase truncate text-emerald-300">Tanah Sendiri (${Game.formatBuildingLabel(prop)})</div>
+            <div class="text-sm font-extrabold text-white truncate">${tile.name} • ${Game.formatRupiah(cost)}</div>
+          </div>
+          <button type="button" onclick="sendAction('BUILD_HOUSE', { tileId: ${tile.id} })" ${!canBuild ? "disabled" : ""} class="px-3.5 py-3 rounded-xl text-xs font-black bg-emerald-400 hover:bg-emerald-300 disabled:opacity-35 text-slate-950 shrink-0">${label}</button>
         `;
       } else if (isBuyableTile && prop) {
         const owner = playersList[prop.ownerId];
@@ -614,7 +619,7 @@
       syncBoardLink();
       renderPad();
       renderPttUi();
-      if (urlParams.get("autoconnect") === "1") connectRelay();
+      connectRelay();
     });
   </script>
 </body>
