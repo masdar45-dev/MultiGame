@@ -76,7 +76,7 @@
           <input id="room-code-input" type="text" value="NUSA88" maxlength="10" oninput="handleRoomInput(this.value)" onkeydown="if(event.key==='Enter') connectWs();" class="w-20 bg-transparent text-xs font-mono font-bold text-amber-300 uppercase focus:outline-none" />
           <button type="button" onclick="connectWs()" class="px-2 py-0.5 rounded-lg text-[10px] font-black bg-amber-400 text-slate-950">Join</button>
         </div>
-        <a id="link-pad-game" href="/pad.html?room=NUSA88&slot=0&game=monopoli&autoconnect=1" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-xl text-xs font-black bg-emerald-400 hover:bg-emerald-300 text-slate-950 transition">📱 Buka Pad Monopoli</a>
+        <a id="link-pad-game" href="/pads/monopoli.html?room=NUSA88&slot=0&game=monopoli&autoconnect=1" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-xl text-xs font-black bg-emerald-400 hover:bg-emerald-300 text-slate-950 transition">📱 Buka Pad Monopoli</a>
         <button id="btn-fullscreen" type="button" onclick="toggleFullscreen()" class="px-2.5 py-1.5 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-700 text-white border border-slate-700 transition">⛶ Fullscreen</button>
       </div>
     </div>
@@ -123,11 +123,10 @@
 
     function getPadUrl(slot = 0) {
       const safeRoom = encodeURIComponent(roomCode || "NUSA88");
-      return `/pad.html?room=${safeRoom}&slot=${slot}&game=monopoli&autoconnect=1`;
+      return `/pads/monopoli.html?room=${safeRoom}&slot=${slot}&game=monopoli&autoconnect=1`;
     }
 
     function syncNavigationLinks() {
-      const safeRoom = encodeURIComponent(roomCode || "NUSA88");
       const backEl = document.getElementById("btn-back-dashboard");
       const padEl = document.getElementById("link-pad-game");
       if (backEl) backEl.href = `/dashboard.html?game=monopoli`;
