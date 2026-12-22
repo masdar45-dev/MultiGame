@@ -56,9 +56,8 @@ function safeReadDir(dirPath) {
 }
 
 /**
- * Memuat core engine secara aman di sandbox agar GAME_ACTION
- * (termasuk START_GAME, ROLL_DICE, PLAY_TILE, MOVE_TOKEN, dll.)
- * dapat dieksekusi di server dan disinkronkan ke semua Pad & Board.
+ * Memuat core engine di sandbox dengan global timer & console yang lengkap
+ * agar fungsi sinkron maupun async di dalam core tidak melempar ReferenceError.
  */
 function loadGameCore(gameId) {
   const cleanId = sanitizeGameId(gameId);
@@ -69,12 +68,46 @@ function loadGameCore(gameId) {
   if (!fs.existsSync(corePath)) return null;
 
   try {
-    const sandbox = { window: {}, globalThis: {} };
+    const sandbox = {
+      window: null,
+      globalThis: null,
+      console,
+      setTimeout,
+      clearTimeout,
+      setInterval,
+      clearInterval,
+      Math,
+      JSON,
+      Number,
+      String,
+      Boolean,
+      Array,
+      Object,
+      Date
+    };
     sandbox.window = sandbox;
     sandbox.globalThis = sandbox;
+
     const code = fs.readFileSync(corePath, "utf8");
-    const fn = new Function("window", "globalThis", code);
-    fn(sandbox.window, sandbox.globalThis);
+    const fn = new Function(
+      "window",
+      "globalThis",
+      "console",
+      "setTimeout",
+      "clearTimeout",
+      "setInterval",
+      "clearInterval",
+      code
+    );
+    fn(
+      sandbox.window,
+      sandbox.globalThis,
+      sandbox.console,
+      sandbox.setTimeout,
+      sandbox.clearTimeout,
+      sandbox.setInterval,
+      sandbox.clearInterval
+    );
 
     const core =
       sandbox.MonopolyGame ||
@@ -93,9 +126,6 @@ function loadGameCore(gameId) {
   return null;
 }
 
-/**
- * Memindai folder game/*.js dan pads/*.html secara otomatis.
- */
 function discoverGames() {
   const gameEntries = safeReadDir(GAME_DIR);
   const padEntries = safeReadDir(PADS_DIR);
@@ -369,10 +399,10 @@ const server = http.createServer((req, res) => {
       pathname = "/dashboard.html";
     } else if (pathname === "/dashboard") {
       pathname = "/dashboard.html";
-    } else if (pathname === "/pad") {
+    } else if (pathname === "/pad" || pathname === "/pad.html") {
       const requestedGame = reqUrl.searchParams.get("game") || "";
       const assets = resolveGameAssets(requestedGame);
-      pathname = assets.padUrl || "/pad.html";
+      pathname = assets.padUrl || "/pads/monopoli.html";
     }
 
     const safePath = path.normalize(pathname).replace(/^(\.\.[\/\\])+/, "");
@@ -624,140 +654,83 @@ wss.on("connection", (ws) => {
       }
 
       if (payload.event === "GAME_ACTION" && payload.action) {
+        const action = payload.action;
         const core = loadGameCore(room.gameId);
-        let changed = false;
-        let actionToast = null;
 
-        if (core) {
-          const needsLudoInit =
-            room.gameId === "ludo" &&
-            (!room.lastState || !Array.isArray(room.lastState.players) || !room.lastState.players[0]?.tokens);
-          const needsGapleInit =
-            room.gameId === "gaple" &&
-            (!room.lastState || !Array.isArray(room.lastState.boardChain));
+        if (action.type === "START_GAME") {
+          const count = Math.max(2, Math.min(4, Number(action.playerCount) || 4));
+          const names = [
+            "HP 1 (Merah)",
+            "HP 2 (Biru)",
+            "HP 3 (Emas)",
+            "HP 4 (Hijau)"
+          ].slice(0, count);
 
-          if (needsLudoInit || needsGapleInit) {
-            const existingNames = Array.isArray(room.lastState?.players)
-              ? room.lastState.players.map((p) => p.name)
-              : [];
-            room.lastState = core.createGameState(4, existingNames, code, false, room.gameId);
-          }
-
-          if (typeof core.handlePadGameAction === "function") {
-            try {
-              const result = core.handlePadGameAction(room.lastState, payload.action) || {};
-              changed = Boolean(result.changed);
-              actionToast = result.toast || null;
-            } catch (err) {
-              console.error(`Error handlePadGameAction (${room.gameId}):`, err.message);
-            }
-          }
-        }
-
-        // Fallback aman jika core tidak tersedia atau gagal memuat START_GAME
-        if (!changed && payload.action.type === "START_GAME") {
-          const count = Math.max(2, Math.min(4, Number(payload.action.playerCount) || 4));
-          if (!room.lastState || typeof room.lastState !== "object") {
+          if (core && typeof core.createGameState === "function") {
+            room.lastState = core.createGameState(count, names, code, true);
+          } else {
             room.lastState = createLobbyState(code, room.gameId);
-          }
-          if (Array.isArray(room.lastState.players) && room.lastState.players.length > count) {
             room.lastState.players = room.lastState.players.slice(0, count);
-          }
-          room.lastState.started = true;
-          room.lastState.currentPlayerIndex = 0;
-          room.lastState.turnNumber = room.lastState.turnNumber || 1;
-          room.lastState.hasRolledThisTurn = false;
-          room.lastState.lastCardMessage = `Game ${room.gameId} dimulai (${count} pemain)! Giliran ${room.lastState.players?.[0]?.name || "HP 1"}.`;
-          room.lastState.logs = room.lastState.logs || [];
-          room.lastState.logs.unshift({
-            time: new Date().toTimeString().slice(0, 5),
-            text: room.lastState.lastCardMessage
-          });
-          changed = true;
-          actionToast = {
-            message: `Game ${room.gameId} dimulai (${count} pemain)!`,
-            type: "success"
-          };
-        }
-
-        // Fallback aman jika ROLL_DICE tidak ter-handle oleh core di sandbox
-        if (!changed && payload.action.type === "ROLL_DICE") {
-          if (!room.lastState || typeof room.lastState !== "object") {
-            room.lastState = createLobbyState(code, room.gameId);
-          }
-          if (!room.lastState.started) {
             room.lastState.started = true;
           }
-          const players = Array.isArray(room.lastState.players) ? room.lastState.players : [];
-          const curIdx = Number(room.lastState.currentPlayerIndex) || 0;
-          const curPlayer = players[curIdx] || players[0];
-          const slotIdx = Number(payload.action.slotIndex);
 
-          if (curPlayer && !Number.isNaN(slotIdx) && slotIdx !== curPlayer.id) {
-            actionToast = {
-              message: `Sekarang giliran ${curPlayer.name}.`,
-              type: "warn"
-            };
-          } else if (curPlayer) {
-            const d1 = Math.floor(Math.random() * 6) + 1;
-            const d2 = room.gameId === "ludo" ? 1 : Math.floor(Math.random() * 6) + 1;
-            const totalSteps = room.gameId === "ludo" ? d1 : d1 + d2;
+          room.lastState.roomCode = code;
+          room.lastState.gameId = room.gameId;
 
-            room.lastState.dice = [d1, d2];
-            room.lastState.diceValue = d1;
-            room.lastState.isRolling = false;
-            room.lastState.hasRolledThisTurn = true;
-
-            if (room.gameId === "monopoli") {
-              const prevPos = Number(curPlayer.position) || 0;
-              const nextPos = (prevPos + totalSteps) % 40;
-              if (prevPos + totalSteps >= 40) {
-                curPlayer.lapsCompleted = (curPlayer.lapsCompleted || 0) + 1;
-                curPlayer.money = (curPlayer.money || 0) + 200000;
-              }
-              curPlayer.position = nextPos;
-              room.lastState.lastCardMessage = `${curPlayer.name} melempar dadu ${d1} + ${d2} (${totalSteps}) ke petak #${nextPos}.`;
-            } else {
-              room.lastState.lastCardMessage = `${curPlayer.name} melempar dadu ${totalSteps}.`;
+          broadcastToRoom(code, {
+            event: "STATE_SYNC",
+            roomCode: code,
+            gameId: room.gameId,
+            state: room.lastState,
+            toast: {
+              message: `Game ${room.gameId} dimulai (${count} pemain)!`,
+              type: "success"
             }
+          });
+          return;
+        }
 
-            room.lastState.logs = room.lastState.logs || [];
-            room.lastState.logs.unshift({
-              time: new Date().toTimeString().slice(0, 5),
-              text: room.lastState.lastCardMessage
-            });
-            changed = true;
-            actionToast = {
-              message: room.gameId === "ludo" ? `Dadu ${d1}` : `Dadu ${d1} + ${d2}`,
-              type: "info"
+        let result = { changed: false, toast: null };
+        if (core && typeof core.applyActionServer === "function") {
+          try {
+            result = core.applyActionServer(room.lastState, action) || result;
+          } catch (err) {
+            console.error(`Error applyActionServer (${room.gameId}):`, err.message);
+            result = {
+              changed: false,
+              toast: { message: `Error engine: ${err.message}`, type: "danger" }
             };
+          }
+        } else if (core && typeof core.handlePadGameAction === "function") {
+          try {
+            result = core.handlePadGameAction(room.lastState, action) || result;
+          } catch (err) {
+            console.error(`Error handlePadGameAction (${room.gameId}):`, err.message);
           }
         }
 
-        if (changed) {
-          room.lastState.gameId = room.gameId;
-          broadcastToRoom(
-            code,
-            {
-              event: "STATE_SYNC",
+        room.lastState.gameId = room.gameId;
+
+        if (result.changed) {
+          broadcastToRoom(code, {
+            event: "STATE_SYNC",
+            roomCode: code,
+            gameId: room.gameId,
+            state: room.lastState,
+            toast: result.toast || null
+          });
+        } else if (ws.readyState === 1) {
+          ws.send(
+            JSON.stringify({
+              event: "ACTION_REJECTED",
               roomCode: code,
               gameId: room.gameId,
               state: room.lastState,
-              toast: actionToast
-            },
-            null
-          );
-        } else {
-          broadcastToRoom(
-            code,
-            {
-              event: "GAME_ACTION",
-              roomCode: code,
-              action: payload.action,
-              state: room.lastState,
-              toast: actionToast
-            },
-            null
+              toast: result.toast || {
+                message: "Aksi ditolak: cek giliran atau status game.",
+                type: "warn"
+              }
+            })
           );
         }
       }
@@ -779,5 +752,8 @@ wss.on("connection", (ws) => {
 server.listen(PORT, "0.0.0.0", () => {
   const games = discoverGames();
   console.log(`MultiGame Server berjalan di port ${PORT}`);
-  console.log(`Game terdeteksi otomatis (${games.length}):`, games.map((g) => g.id).join(", ") || "belum ada");
+  console.log(
+    `Game terdeteksi otomatis (${games.length}):`,
+    games.map((g) => g.id).join(", ") || "belum ada"
+  );
 });
